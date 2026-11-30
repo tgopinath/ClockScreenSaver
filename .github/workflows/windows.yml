@@ -1,0 +1,45 @@
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['prototype/**', '*.md']
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Electron binary
+        run: node node_modules/electron/install.js
+      - name: Unit tests
+        run: npm test
+      - name: End-to-end tests (dev build, headless)
+        run: npm run test:e2e
+      - name: Build installer and portable (x64)
+        run: npx electron-builder --win nsis portable --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter 'Clock-Screen-Saver-Setup-*-x64.exe' | Select-Object -First 1
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S', '/D=C:\cssapp'
+          Get-ChildItem C:\cssapp | Select-Object Name
+      - name: Smoke test the installed app, .scr and portable
+        shell: pwsh
+        run: |
+          $portable = (Get-ChildItem release -Filter 'Clock-Screen-Saver-Portable-*.exe' | Select-Object -First 1).FullName
+          node tests/win/smoke.mjs C:\cssapp "$portable" win-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: win-shots
