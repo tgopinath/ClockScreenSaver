@@ -45,6 +45,31 @@ const regValue = (name) => {
     return null;
   }
 };
+function procs() {
+  try {
+    return execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8' }).split(/\r?\n/).filter((l) => /Clock/i.test(l)).map((l) => l.split('","').slice(0, 2).join(' ')).join(' | ') || 'none';
+  } catch (e) {
+    return String(e);
+  }
+}
+/** Launch with logs captured, so a failure says what the app was doing. */
+async function launchLogged(executablePath, args = []) {
+  console.log(`     launching ${path.basename(executablePath)} ${args.join(' ')} · running before: ${procs()}`);
+  const a = await electron.launch({ executablePath, args, env, timeout: 60000 });
+  const tag = path.basename(executablePath);
+  a.process().stdout?.on('data', (d) => process.stdout.write(`     [${tag} out] ${d}`));
+  a.process().stderr?.on('data', (d) => process.stdout.write(`     [${tag} err] ${d}`));
+  return a;
+}
+async function describeApp(a, name) {
+  try {
+    const ws = await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => ({ url: w.webContents.getURL(), visible: w.isVisible(), loading: w.webContents.isLoading(), bounds: w.getBounds() })));
+    console.log(`     windows: ${JSON.stringify(ws)}`);
+    for (const [i, w] of a.windows().entries()) await w.screenshot({ path: path.join(shotDir, `${name}-${i}.png`) }).catch(() => {});
+  } catch (e) {
+    console.log(`     (could not describe app: ${e})`);
+  }
+}
 const saverWindows = (app) => app.windows().filter((w) => !w.isClosed() && w.url().includes('mode=saver'));
 
 await step('installer put the app, uninstaller and shortcuts in place', async () => {
@@ -116,9 +141,10 @@ await step('registers ClockScreenSaver.scr as the Windows screen saver', async (
 });
 
 await app.close();
+await waitFor(() => !/Clock Screen Saver\.exe/.test(procs()), 15000);
 
 await step('Windows can start ClockScreenSaver.scr /s (full-screen clock)', async () => {
-  const s = await electron.launch({ executablePath: scr, args: ['/s'], env, timeout: 60000 });
+  const s = await launchLogged(scr, ['/s']);
   try {
     const w = await s.firstWindow();
     assert.ok(w.url().includes('mode=saver'), w.url());
@@ -133,10 +159,15 @@ await step('Windows can start ClockScreenSaver.scr /s (full-screen clock)', asyn
 });
 
 await step('ClockScreenSaver.scr /c opens the screensaver settings', async () => {
-  const s = await electron.launch({ executablePath: scr, args: ['/c'], env, timeout: 60000 });
+  const s = await launchLogged(scr, ['/c']);
   try {
     const w = await s.firstWindow();
-    await w.getByRole('heading', { level: 1, name: 'Screensaver Settings' }).waitFor({ timeout: 20000 });
+    try {
+      await w.getByRole('heading', { level: 1, name: 'Screensaver Settings' }).waitFor({ timeout: 20000 });
+    } catch (e) {
+      await describeApp(s, 'fail-c');
+      throw e;
+    }
   } finally {
     await s.close().catch(() => {});
   }
@@ -152,10 +183,14 @@ await step('ClockScreenSaver.scr /p <hwnd> exits straight away', async () => {
 });
 
 await step('unregistering removes the .scr and the registry value', async () => {
-  const a = await electron.launch({ executablePath: exe, env, timeout: 60000 });
+  await waitFor(() => !/Clock/.test(procs()), 15000);
+  const a = await launchLogged(exe);
   try {
     const w = await a.firstWindow();
-    await w.waitForSelector('.app', { timeout: 30000 });
+    await w.waitForSelector('.app', { timeout: 30000 }).catch(async (e) => {
+      await describeApp(a, 'fail-unreg');
+      throw e;
+    });
     const st = await w.evaluate(() => window.chrono.uninstallNative());
     assert.equal(st.installed, false);
     assert.equal(fs.existsSync(scr), false);
