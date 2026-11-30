@@ -183,6 +183,7 @@ describe('ChronoScreen desktop app', () => {
   });
 
   it('sets a duration timer, then pauses, resumes, extends and cancels it', async () => {
+    await win.evaluate(() => window.chrono.updateSettings({ timer: { endsAt: null, pausedRemainingMs: null, finishedAt: null } }));
     await nav(win, 'Timer');
     await win.getByRole('button', { name: '5 min', exact: true }).click();
     await win.getByLabel('Label').fill('Tea');
@@ -190,7 +191,8 @@ describe('ChronoScreen desktop app', () => {
     await win.getByRole('button', { name: 'Start timer' }).click();
     assert.ok(await waitFor(async () => (await timerNow()).endsAt !== null), 'saved');
     const t = (await timerNow());
-    assert.ok(Math.abs(t.endsAt - (before + 5 * 60_000)) < 3000, `ends in 5 minutes (${t.endsAt - before})`);
+    assert.equal(t.totalMs, 5 * 60_000, 'a 5-minute timer');
+    assert.ok(t.endsAt - before >= 5 * 60_000 && t.endsAt - Date.now() <= 5 * 60_000, `ends 5 minutes after the click (${t.endsAt - before})`);
     assert.equal(t.label, 'Tea');
     const shown = () => win.getByTestId('timer-remaining').innerText();
     assert.ok(await waitFor(async () => /^0[45]:\d\d$/.test(await shown())), `countdown text: ${await shown()}`);
@@ -215,6 +217,7 @@ describe('ChronoScreen desktop app', () => {
   });
 
   it('counts down to a chosen date and time', async () => {
+    await win.evaluate(() => window.chrono.updateSettings({ timer: { endsAt: null, pausedRemainingMs: null, finishedAt: null } }));
     await nav(win, 'Timer');
     await win.getByRole('radio', { name: 'Date & time' }).click();
     const d = new Date(Date.now() + 2 * 86400_000);
