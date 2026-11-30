@@ -3,6 +3,7 @@
  * Everything persisted to disk goes through `normalizeSettings`, so a corrupt,
  * partial or older settings file always becomes a valid Settings object.
  */
+import { defaultTimer, normalizeTimer, type TimerSettings } from './timer';
 
 export const CLOCK_STYLE_IDS = [
   'flip',
@@ -148,6 +149,7 @@ export interface Settings {
   appearance: AppearanceSettings;
   screensaver: ScreensaverSettings;
   worldClock: WorldClockSettings;
+  timer: TimerSettings;
   ui: UiSettings;
 }
 
@@ -233,6 +235,7 @@ export function defaultSettings(): Settings {
       respectPowerAssertions: true,
     },
     worldClock: { cities: DEFAULT_CITIES.map((c) => ({ ...c })) },
+    timer: defaultTimer(),
     ui: { colorScheme: 'system' },
   };
 }
@@ -359,6 +362,7 @@ export function normalizeSettings(input: unknown): Settings {
       respectPowerAssertions: bool(ss.respectPowerAssertions, d.screensaver.respectPowerAssertions),
     },
     worldClock: { cities: normalizeCities(wc.cities, d.worldClock.cities) },
+    timer: normalizeTimer(s.timer),
     ui: { colorScheme: oneOf(ui.colorScheme, ['system', 'light', 'dark'] as const, d.ui.colorScheme) },
   };
 }

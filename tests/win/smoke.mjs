@@ -70,6 +70,15 @@ async function describeApp(a, name) {
     console.log(`     (could not describe app: ${e})`);
   }
 }
+/** The dashboard window. (A long-idle CI machine may start the screensaver right away, which is correct.) */
+async function dashboardOf(a) {
+  for (let i = 0; i < 150; i++) {
+    const w = a.windows().find((x) => !x.isClosed() && x.url().includes('mode=dashboard'));
+    if (w) return w;
+    await wait(200);
+  }
+  throw new Error('no dashboard window');
+}
 const saverWindows = (app) => app.windows().filter((w) => !w.isClosed() && w.url().includes('mode=saver'));
 
 await step('installer put the app, uninstaller and shortcuts in place', async () => {
@@ -81,7 +90,7 @@ await step('installer put the app, uninstaller and shortcuts in place', async ()
 });
 
 const app = await electron.launch({ executablePath: exe, env, timeout: 60000 });
-const win = await app.firstWindow();
+const win = await dashboardOf(app);
 
 await step('installed app starts, packaged, with the new name', async () => {
   await win.waitForSelector('.app', { timeout: 30000 });
@@ -128,6 +137,17 @@ await step('preview covers every display with a full-screen, always-on-top windo
   assert.ok(await waitFor(() => saverWindows(app).length === 0, 5000), 'closes on a key press');
 });
 
+await step('a timer counts down on the clock and finishes, with a notification', async () => {
+  await win.evaluate(() => window.chrono.updateSettings({ timer: { endsAt: Date.now() + 6000, totalMs: 6000, label: 'Windows test', pausedRemainingMs: null, finishedAt: null } }));
+  await win.getByRole('button', { name: 'Timer', exact: true }).first().click();
+  await win.getByTestId('timer-remaining').waitFor({ timeout: 8000 });
+  assert.match(await win.getByTestId('timer-remaining').innerText(), /^00:0\d$/);
+  await win.screenshot({ path: path.join(shotDir, '4-timer.png') });
+  assert.ok(await waitFor(async () => (await win.evaluate(() => window.chrono.getSettings())).timer.finishedAt !== null, 15000), 'finished');
+  assert.equal(await win.getByTestId('timer-remaining').innerText(), "Time's up");
+  await win.getByRole('button', { name: 'Dismiss' }).click();
+});
+
 await step('registers ClockScreenSaver.scr as the Windows screen saver', async () => {
   const st = await win.evaluate(() => window.chrono.getNativeStatus());
   assert.equal(st.kind, 'windows-scr');
@@ -161,7 +181,7 @@ await step('Windows can start ClockScreenSaver.scr /s (full-screen clock)', asyn
 await step('ClockScreenSaver.scr /c opens the screensaver settings', async () => {
   const s = await launchLogged(scr, ['/c']);
   try {
-    const w = await s.firstWindow();
+    const w = await dashboardOf(s);
     try {
       await w.getByRole('heading', { level: 1, name: 'Screensaver Settings' }).waitFor({ timeout: 20000 });
     } catch (e) {
@@ -186,7 +206,7 @@ await step('unregistering removes the .scr and the registry value', async () => 
   await waitFor(() => !/Clock/.test(procs()), 15000);
   const a = await launchLogged(exe);
   try {
-    const w = await a.firstWindow();
+    const w = await dashboardOf(a);
     await w.waitForSelector('.app', { timeout: 30000 }).catch(async (e) => {
       await describeApp(a, 'fail-unreg');
       throw e;

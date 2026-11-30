@@ -1,4 +1,6 @@
 import { Clock3, Monitor, Palette, Pause, Play, Timer } from 'lucide-react';
+import { formatRemaining, timerState } from '../../shared/timer';
+import { useNow } from '../hooks/useNow';
 import type { PageId, ScreensaverStatus } from '../../shared/ipc';
 import { IDLE_MINUTES, setStyleThemePatch, styleTheme, type IdleMinutes } from '../../shared/settings';
 import { getClockStyle } from '../clocks/registry';
@@ -17,6 +19,7 @@ export function formatIdle(seconds: number) {
 export function HomePage({ go, status }: { go: (p: PageId) => void; status: ScreensaverStatus | null }) {
   const { settings, update } = useSettings();
   const displays = useDisplays();
+  const timer = timerState(settings.timer, useNow().getTime());
   const style = getClockStyle(settings.clockStyle);
   const own = styleTheme(settings);
   const theme = getTheme(own.themeId);
@@ -96,6 +99,19 @@ export function HomePage({ go, status }: { go: (p: PageId) => void; status: Scre
                   Pause 1 hour
                 </Button>
               )}
+            </div>
+          </Card>
+
+          <Card title="Timer" actions={<Button variant="ghost" onClick={() => go('timer')}>{timer.phase === 'idle' ? 'Set timer' : 'Open'}</Button>}>
+            <div className="display-summary">
+              <Timer size={18} />
+              <span data-testid="home-timer">
+                {timer.phase === 'idle'
+                  ? 'No timer running'
+                  : timer.phase === 'done'
+                    ? `Time's up${timer.label ? ` · ${timer.label}` : ''}`
+                    : `${formatRemaining(timer.remainingMs)} left${timer.phase === 'paused' ? ' (paused)' : ''}${timer.label ? ` · ${timer.label}` : ''}`}
+              </span>
             </div>
           </Card>
 

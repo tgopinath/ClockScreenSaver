@@ -412,3 +412,38 @@
 /* Previews: freeze purely decorative motion so a gallery of 15 cards stays cheap. */
 .is-preview .zen-light i,
 .is-preview .modern-aura { animation: none; }
+
+/* ---------------------------------------------------------------- timer countdown */
+.cs-timer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqmin;
+  max-width: 86%;
+  padding: 1.3cqmin 2.6cqmin;
+  border-radius: 99px;
+  font-family: var(--cs-font);
+  font-size: calc(2.9cqmin * var(--cs-scale));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--cs-text);
+  background: color-mix(in srgb, var(--cs-text) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-text) 16%, transparent);
+  backdrop-filter: blur(8px);
+}
+.cs-timer.at-bottom { bottom: 5cqmin; }
+.cs-timer.at-top { top: 5cqmin; }
+.cs-timer i { width: 1.1cqmin; height: 1.1cqmin; border-radius: 50%; background: var(--cs-accent); flex: none; }
+.cs-timer-time { font-variant-numeric: tabular-nums; }
+.cs-timer-label { opacity: 0.66; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.cs-timer.phase-paused .cs-timer-time { opacity: 0.6; }
+.cs-timer.phase-done { color: var(--cs-bg); background: var(--cs-accent); box-shadow: none; }
+.cs-timer.phase-done i { background: currentColor; }
+.cs-timer.phase-done .cs-timer-label { opacity: 0.8; }
+.cs-timer.phase-done:not(.still) { animation: cs-timer-pulse calc(1.6s * var(--cs-speed)) ease-in-out infinite; }
+@keyframes cs-timer-pulse {
+  50% { box-shadow: 0 0 0 1.4cqmin color-mix(in srgb, var(--cs-accent) 28%, transparent); }
+}

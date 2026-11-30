@@ -31,9 +31,10 @@ ad-hoc seal, a downloaded Apple-silicon build reports "Clock Screen Saver is dam
 | Themes | 15 themes. **Each clock style keeps its own theme and custom colours**, so every style has its own look (defaults: Flip → Midnight Black, Minimal → Pure White, Modern → Sunset Gradient, Analog → Apple-inspired Minimal, World → Neon Blue, Word → Warm Beige, Matrix → Terminal Green, LED → Retro Orange, Calendar → Deep Purple, Zen → Forest Green) |
 | Customization | 12/24 h, seconds, date, weekday, time zone, font family/size/weight/letter spacing, background/text/accent/secondary colours, gradient, background opacity (transparency), 9-point position, alignment, animation speed, reduce motion |
 | World clock | Add cities (curated list + every IANA zone on the system), search, reorder (drag or arrows), remove, compare zones with a time slider; DST handled by the OS zone database via `Intl` |
+| Timer | Count down a duration (days, hours, minutes, with presets) or to a chosen date and time; optional label; pause, resume, +1/+5 min, cancel. The countdown shows on every clock style (dashboard, screensaver and the macOS plug-in), the Home page and the tray; a system notification when it ends, and "Time's up" on the clock for 10 minutes. Up to a year ahead; survives restarts and sleep |
 | Screensaver | Idle activation after 1/2/5/10/15/30 min, exit on key/click/scroll/mouse movement (adjustable threshold), all displays or selected displays (others blacked out or left alone), preview, pause (30 min / 1 h / 4 h / until resumed), open at login |
 | Native OS integration | macOS: a real `ScreenSaver.framework` plug-in (`Clock Screen Saver.saver`). Windows: `.scr` registration with `/s` `/c` `/p` argument handling |
-| Tray / menu bar | Open, Start Screensaver Now, Pause/Resume, Clock Style, Settings, Quit |
+| Tray / menu bar | Timer status and Cancel/Set Timer, Open, Start Screensaver Now, Pause/Resume, Clock Style, Settings, Quit |
 
 ## How the screensaver works
 
@@ -82,8 +83,8 @@ Requirements: Node.js 22+ (tested with 24), npm. macOS `.saver` builds need Xcod
 npm install
 node node_modules/electron/install.js   # only if npm blocked Electron's binary download
 npm run dev           # Vite + Electron with hot reload
-npm test              # 81 unit tests (Vitest)
-npm run test:e2e      # 11 end-to-end tests driving the real app with Playwright
+npm test              # 88 unit tests (Vitest)
+npm run test:e2e      # 14 end-to-end tests driving the real app with Playwright
 npm run test:mac-saver  # loads Clock Screen Saver.saver off-screen and snapshots it (macOS)
 ```
 
@@ -157,15 +158,18 @@ that built them, but they are **not ready for unrestricted distribution**:
 
 Verified on this development machine (macOS 26.7.1, Apple silicon, two displays):
 
-- Unit (81): clock accuracy vs system time, 12/24 h, time zones incl. DST transitions and
+- Unit (88): clock accuracy vs system time, 12/24 h, time zones incl. DST transitions and
   date-line day shifts, word clock (every minute of the day), all 15 themes (valid colours,
   readable contrast), per-style themes, settings validation/merging, settings persistence and
   corrupt-file recovery, idle activation logic for every timeout, exit detection, multi-monitor
-  plans, Windows `.scr` arguments, macOS `pmset` parsing, city search.
-- End-to-end (11, real Electron app, headless): every dashboard page, live time accuracy,
+  plans, Windows `.scr` arguments, macOS `pmset` parsing, city search, timer maths (formatting,
+  pause/resume/extend, date-and-time targets, limits, saving and repair).
+- End-to-end (14, real Electron app, headless): every dashboard page, live time accuracy,
   12/24 switch, per-style colours, theme switching, world clock add/reorder/remove, preview on
   every display + exit by key, exit by mouse (and jitter ignored), selected-display mode with
-  and without blanking, pause/resume, saver-only stop permission, settings after restart.
+  and without blanking, pause/resume, saver-only stop permission, a duration timer (start,
+  pause, resume, +5 min, cancel), a date-and-time timer (and refusing a past time), the countdown
+  and "Time's up" on the screensaver with the main process marking it finished, settings after restart.
 - macOS `.saver`: loaded through its principal class off-screen and rendered (snapshot).
 
 Not verified here — please check before release:

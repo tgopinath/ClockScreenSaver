@@ -1,4 +1,4 @@
-import { Clock3, Globe2, Home, Info, MonitorPlay, Palette, Play, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react';
+import { Clock3, Globe2, Home, Info, MonitorPlay, Palette, Play, SlidersHorizontal, Sparkles, Timer, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PageId } from '../shared/ipc';
 import { useSettings, useStatus } from './hooks/useSettings';
@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { ScreensaverPage } from './pages/ScreensaverPage';
 import { StylesPage } from './pages/StylesPage';
 import { ThemesPage } from './pages/ThemesPage';
+import { TimerPage } from './pages/TimerPage';
 import { WorldPage } from './pages/WorldPage';
 
 const NAV: { id: PageId; label: string; icon: LucideIcon }[] = [
@@ -16,6 +17,7 @@ const NAV: { id: PageId; label: string; icon: LucideIcon }[] = [
   { id: 'styles', label: 'Clock Styles', icon: Clock3 },
   { id: 'themes', label: 'Themes', icon: Palette },
   { id: 'world', label: 'World Clock', icon: Globe2 },
+  { id: 'timer', label: 'Timer', icon: Timer },
   { id: 'customize', label: 'Customization', icon: SlidersHorizontal },
   { id: 'screensaver', label: 'Screensaver', icon: MonitorPlay },
   { id: 'about', label: 'About', icon: Info },
@@ -99,6 +101,7 @@ export function Dashboard() {
         {page === 'styles' && <StylesPage />}
         {page === 'themes' && <ThemesPage />}
         {page === 'world' && <WorldPage go={setPage} />}
+        {page === 'timer' && <TimerPage />}
         {page === 'customize' && <CustomizePage />}
         {page === 'screensaver' && <ScreensaverPage status={status} />}
         {page === 'about' && <AboutPage />}

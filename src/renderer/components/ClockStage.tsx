@@ -3,6 +3,7 @@ import { styleTheme, type ClockStyleId, type Settings, type ThemeId } from '../.
 import { getClockStyle } from '../clocks/registry';
 import { useNow } from '../hooks/useNow';
 import { backgroundCss, FONTS, resolveColors } from '../lib/themes';
+import { formatRemaining, timerState } from '../../shared/timer';
 
 function usePrefersReducedMotion() {
   const [v, setV] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -65,7 +66,23 @@ export function ClockStage({ settings, styleId, themeId, preview = false, classN
         <div className="cs-slot">
           <Clock now={now} settings={settings} colors={colors} preview={preview} reducedMotion={reducedMotion} />
         </div>
+        {!preview && settings.timer.showOnClock && <TimerBadge settings={settings} now={now.getTime()} reducedMotion={reducedMotion} />}
       </div>
+    </div>
+  );
+}
+
+/** The countdown, shown on the clock while a timer runs and as "Time's up" when it ends. */
+function TimerBadge({ settings, now, reducedMotion }: { settings: Settings; now: number; reducedMotion: boolean }) {
+  const t = timerState(settings.timer, now);
+  if (t.phase === 'idle') return null;
+  const atTop = settings.appearance.position.startsWith('bottom');
+  return (
+    <div className={`cs-timer ${atTop ? 'at-top' : 'at-bottom'} phase-${t.phase} ${reducedMotion ? 'still' : ''}`} role="timer" aria-live="off">
+      <i aria-hidden />
+      <span className="cs-timer-time">{t.phase === 'done' ? "Time's up" : formatRemaining(t.remainingMs)}</span>
+      {t.phase === 'paused' && <span className="cs-timer-label">paused</span>}
+      {t.label && <span className="cs-timer-label">{t.label}</span>}
     </div>
   );
 }

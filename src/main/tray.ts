@@ -1,6 +1,7 @@
 import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
 import type { PageId } from '../shared/ipc';
 import { CLOCK_STYLE_IDS, type ClockStyleId } from '../shared/settings';
+import { clearTimerPatch, formatRemaining, timerState } from '../shared/timer';
 import { assetPath } from './paths';
 import type { ScreensaverController } from './screensaver';
 import type { SettingsStore } from './settingsStore';
@@ -45,8 +46,27 @@ export function createTray(opts: {
           : 'Paused'
         : `Starts after ${s.idleMinutes} min idle`;
 
+    const timer = timerState(settings.timer, Date.now());
+    const timerItems: MenuItemConstructorOptions[] =
+      timer.phase === 'idle'
+        ? [{ label: 'Set Timer…', click: () => openDashboard('timer') }]
+        : [
+            {
+              label:
+                timer.phase === 'running'
+                  ? `Timer ends ${formatEnd(settings.timer.endsAt!, settings.clock.hour12)}${timer.label ? ` · ${timer.label}` : ''}`
+                  : timer.phase === 'paused'
+                    ? `Timer paused · ${formatRemaining(timer.remainingMs)} left`
+                    : `Time's up${timer.label ? ` · ${timer.label}` : ''}`,
+              click: () => openDashboard('timer'),
+            },
+            { label: timer.phase === 'done' ? 'Dismiss Timer' : 'Cancel Timer', click: () => store.update(clearTimerPatch()) },
+          ];
+
     const template: MenuItemConstructorOptions[] = [
       { label: statusLabel, enabled: false },
+      { type: 'separator' },
+      ...timerItems,
       { type: 'separator' },
       { label: 'Open Clock Screen Saver', click: () => openDashboard('home') },
       { label: 'Start Screensaver Now', click: () => saver.activate('tray') },
@@ -81,6 +101,17 @@ export function createTray(opts: {
   rebuild();
   saver.on('status', rebuild);
   store.on('change', rebuild);
+  // "Time's up" stays for a few minutes after a timer ends; refresh so it clears on time.
+  setInterval(() => timerState(store.get().timer, Date.now()).phase !== 'idle' && rebuild(), 60_000).unref();
   if (process.platform === 'win32') tray.on('click', () => openDashboard());
   return tray;
+}
+
+/** "at 18:30" today, otherwise "Mon 1 Dec at 18:30". */
+function formatEnd(ts: number, hour12: boolean): string {
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12 });
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) return `at ${time}`;
+  return `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} at ${time}`;
 }

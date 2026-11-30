@@ -57,6 +57,7 @@ const displayCount = (app) => app.evaluate(({ screen }) => screen.getAllDisplays
 
 describe('ChronoScreen desktop app', () => {
   let app, win;
+  const timerNow = () => win.evaluate(() => window.chrono.getSettings()).then((x) => x.timer);
   before(async () => ({ app, win } = await launch()));
   after(async () => {
     await app?.close().catch(() => {});
@@ -68,6 +69,7 @@ describe('ChronoScreen desktop app', () => {
       ['Clock Styles', 'Clock Styles'],
       ['Themes', 'Themes'],
       ['World Clock', 'World Clock'],
+      ['Timer', 'Timer'],
       ['Customization', 'Customization'],
       ['Screensaver', 'Screensaver Settings'],
       ['About', 'About'],
@@ -178,6 +180,71 @@ describe('ChronoScreen desktop app', () => {
     assert.ok(saverWindows(app).length > 0 || saver.isClosed(), 'still running');
     if (saverWindows(app).length) await closing(saverWindows(app)[0].keyboard.press('Escape'));
     assert.ok(await waitFor(() => saverWindows(app).length === 0));
+  });
+
+  it('sets a duration timer, then pauses, resumes, extends and cancels it', async () => {
+    await nav(win, 'Timer');
+    await win.getByRole('button', { name: '5 min', exact: true }).click();
+    await win.getByLabel('Label').fill('Tea');
+    const before = Date.now();
+    await win.getByRole('button', { name: 'Start timer' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).endsAt !== null), 'saved');
+    const t = (await timerNow());
+    assert.ok(Math.abs(t.endsAt - (before + 5 * 60_000)) < 3000, `ends in 5 minutes (${t.endsAt - before})`);
+    assert.equal(t.label, 'Tea');
+    const shown = () => win.getByTestId('timer-remaining').innerText();
+    assert.ok(await waitFor(async () => /^0[45]:\d\d$/.test(await shown())), `countdown text: ${await shown()}`);
+
+    await win.getByRole('button', { name: 'Pause', exact: true }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).pausedRemainingMs !== null && (await timerNow()).endsAt === null), 'paused');
+    const frozen = await shown();
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(await shown(), frozen, 'paused countdown does not move');
+
+    await win.getByRole('button', { name: 'Resume' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).endsAt !== null), 'resumed');
+    const e1 = (await timerNow()).endsAt;
+    await win.locator('.timer-live').getByRole('button', { name: '5 min' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).endsAt - e1 >= 299_000), '+5 min');
+
+    await nav(win, 'Home');
+    assert.match(await win.getByTestId('home-timer').innerText(), /left · Tea/);
+    await nav(win, 'Timer');
+    await win.getByRole('button', { name: 'Cancel timer' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).endsAt === null && (await timerNow()).pausedRemainingMs === null), 'cancelled');
+  });
+
+  it('counts down to a chosen date and time', async () => {
+    await nav(win, 'Timer');
+    await win.getByRole('radio', { name: 'Date & time' }).click();
+    const d = new Date(Date.now() + 2 * 86400_000);
+    const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await win.getByLabel('Date', { exact: true }).fill(ymd);
+    await win.getByLabel('Time', { exact: true }).fill('09:30');
+    await win.getByRole('button', { name: 'Start timer' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).endsAt !== null));
+    assert.equal((await timerNow()).endsAt, new Date(`${ymd}T09:30:00`).getTime());
+    assert.match(await win.getByTestId('timer-remaining').innerText(), /^[12]d \d\d:\d\d:\d\d$/);
+    // A time in the past can't be started.
+    await win.getByLabel('Date', { exact: true }).fill('2020-01-01');
+    assert.ok(await win.getByRole('button', { name: 'Replace timer' }).isDisabled());
+    await win.getByRole('button', { name: 'Cancel timer' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).endsAt === null));
+  });
+
+  it('shows the countdown on the screensaver and says when time is up', async () => {
+    await win.evaluate(() => window.chrono.updateSettings({ timer: { endsAt: Date.now() + 5000, totalMs: 5000, label: 'Oven', pausedRemainingMs: null, finishedAt: null } }));
+    const saver = await openSaver(app, win);
+    const badge = () => saver.locator('.cs-timer').innerText().catch(() => '');
+    assert.match(await badge(), /00:0\d[\s\S]*Oven/);
+    assert.ok(await waitFor(async () => /Time's up/.test(await badge()), 8000), `badge: ${await badge()}`);
+    assert.ok(await waitFor(async () => (await timerNow()).finishedAt !== null && (await timerNow()).endsAt === null), 'main process marked it finished');
+    await closing(saver.keyboard.press('Escape'));
+    assert.ok(await waitFor(async () => saverWindows(app).length === 0));
+    await nav(win, 'Timer');
+    assert.equal(await win.getByTestId('timer-remaining').innerText(), "Time's up");
+    await win.getByRole('button', { name: 'Dismiss' }).click();
+    assert.ok(await waitFor(async () => (await timerNow()).finishedAt === null));
   });
 
   it('remembers settings after a restart', async () => {

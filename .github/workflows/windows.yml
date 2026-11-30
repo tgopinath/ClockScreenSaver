@@ -23,8 +23,8 @@ jobs:
         run: npm test
       - name: End-to-end tests (dev build, headless)
         run: npm run test:e2e
-      - name: Build installer and portable (x64)
-        run: npx electron-builder --win nsis portable --x64 --publish never
+      - name: Build installers (x64, arm64) and portable (x64)
+        run: npx electron-builder --win --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Install silently
@@ -43,3 +43,11 @@ jobs:
         with:
           name: windows-screenshots
           path: win-shots
+      - name: Keep the tested installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: |
+            release/Clock-Screen-Saver-Setup-*-x64.exe
+            release/Clock-Screen-Saver-Setup-*-arm64.exe
+            release/Clock-Screen-Saver-Portable-*.exe

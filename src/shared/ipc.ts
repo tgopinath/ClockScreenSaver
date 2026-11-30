@@ -24,7 +24,7 @@ export const IPC = {
   openSystemSettings: 'native:open-system-settings',
 } as const;
 
-export type PageId = 'home' | 'styles' | 'themes' | 'world' | 'customize' | 'screensaver' | 'about';
+export type PageId = 'home' | 'styles' | 'themes' | 'world' | 'timer' | 'customize' | 'screensaver' | 'about';
 
 export interface ScreensaverStatus {
   enabled: boolean;

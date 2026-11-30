@@ -8,6 +8,7 @@ import { assetPath, headlessTest, isDev, preloadPath, rendererUrl } from './path
 import { createNativeIntegration } from './platform';
 import { ScreensaverController } from './screensaver';
 import { SettingsStore } from './settingsStore';
+import { TimerWatcher } from './timer';
 
 app.setName('Clock Screen Saver');
 if (process.platform === 'win32') app.setAppUserModelId('com.clockscreensaver.app');
@@ -145,6 +146,7 @@ function runAsApp() {
 
     registerIpc(store, saver, native);
     saver.start();
+    new TimerWatcher(store, () => openDashboard('timer')).start();
     applyLoginItem(store.get());
     buildAppMenu(openDashboard, () => saver.activate('preview'), quit);
 
