@@ -48,8 +48,8 @@ const jpg = (png, name, width) => {
   const web = path.join(ROOT, 'native/macos/build/web');
   if (!fs.existsSync(path.join(web, 'index.html'))) throw new Error('run npm run build:saver-web first');
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
-  const faces = ['flip', 'minimal', 'modern', 'analog', 'world', 'word', 'matrix', 'led', 'calendar', 'zen'];
-  const TALL = ['word', 'led']; // portrait faces used on the portfolio card
+  const faces = ['flip', 'minimal', 'modern', 'analog', 'world', 'word', 'matrix', 'led', 'calendar', 'zen', 'blocks'];
+  const TALL = ['word', 'led', 'blocks']; // portrait faces used on the portfolio card
   const sizes = [['wide', 1440, 900, 960], ['tall', 600, 884, 600]];
   for (const style of faces) {
     const dir = path.join(tmp, `web-${style}`);

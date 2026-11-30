@@ -3,9 +3,9 @@ import { isColor, THEME_IDS } from '../../src/shared/settings';
 import { contrastRatio, resolveColors, THEMES } from '../../src/renderer/lib/themes';
 
 describe('themes', () => {
-  it('ships all 15 required themes', () => {
+  it('ships all 16 themes', () => {
     expect(THEMES.map((t) => t.id).sort()).toEqual([...THEME_IDS].sort());
-    expect(THEMES).toHaveLength(15);
+    expect(THEMES).toHaveLength(16);
   });
   it('every colour is a valid hex colour', () => {
     for (const t of THEMES) {

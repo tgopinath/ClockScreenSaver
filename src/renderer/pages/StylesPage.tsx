@@ -9,7 +9,7 @@ export function StylesPage() {
   const { settings, update } = useSettings();
   return (
     <div className="page">
-      <PageHeader title="Clock Styles" subtitle="Ten designs, all live. Pick one for your screensaver." />
+      <PageHeader title="Clock Styles" subtitle="Eleven designs, all live. Pick one for your screensaver." />
       <div className="gallery">
         {CLOCK_STYLES.map((s) => {
           const selected = settings.clockStyle === s.id;

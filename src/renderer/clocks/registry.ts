@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { ClockStyleId } from '../../shared/settings';
 import { AnalogClock } from './AnalogClock';
+import { BlocksClock } from './BlocksClock';
 import { CalendarClock } from './CalendarClock';
 import { FlipClock } from './FlipClock';
 import { LedClock } from './LedClock';
@@ -23,6 +24,7 @@ export const CLOCK_STYLES: (ClockStyleMeta & { component: ComponentType<ClockPro
   { id: 'led', name: 'Retro LED', description: 'Glowing seven-segment display', defaultFont: 'orbitron', defaultWeight: 600, component: LedClock },
   { id: 'calendar', name: 'Calendar', description: 'Large time with the month at a glance', defaultFont: 'outfit', defaultWeight: 300, component: CalendarClock },
   { id: 'zen', name: 'Zen', description: 'Only the time, breathing slowly', defaultFont: 'outfit', defaultWeight: 200, component: ZenClock },
+  { id: 'blocks', name: 'Blocks', description: 'Hours and minutes as rectangles that fill the screen', defaultFont: 'space-grotesk', defaultWeight: 700, component: BlocksClock },
 ];
 
 export function getClockStyle(id: ClockStyleId) {

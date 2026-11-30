@@ -2,7 +2,7 @@
 
 *Called ChronoScreen before version 1.1. Settings from ChronoScreen are carried over on first launch, and installing the macOS screen saver removes the old ChronoScreen.saver.*
 
-Full-screen clock screensavers for **macOS** and **Windows**: 10 clock styles, 15 themes,
+Full-screen clock screensavers for **macOS** and **Windows**: 11 clock styles, 16 themes,
 a world clock, and deep customization. Runs entirely offline — no account, no network.
 
 ## Download
@@ -27,8 +27,8 @@ ad-hoc seal, a downloaded Apple-silicon build reports "Clock Screen Saver is dam
 
 | Area | What's there |
 | --- | --- |
-| Clock styles | Classic Flip, Minimal Digital, Modern Digital, Analog, World Clock, Word Clock, Matrix, Retro LED, Calendar, Zen — all live-previewed |
-| Themes | 15 themes. **Each clock style keeps its own theme and custom colours**, so every style has its own look (defaults: Flip → Midnight Black, Minimal → Pure White, Modern → Sunset Gradient, Analog → Apple-inspired Minimal, World → Neon Blue, Word → Warm Beige, Matrix → Terminal Green, LED → Retro Orange, Calendar → Deep Purple, Zen → Forest Green) |
+| Clock styles | Classic Flip, Minimal Digital, Modern Digital, Analog, World Clock, Word Clock, Matrix, Retro LED, Calendar, Zen and Blocks (hours and minutes as rectangles that fill the whole screen, landscape or portrait) — all live-previewed |
+| Themes | 16 themes. **Each clock style keeps its own theme and custom colours**, so every style has its own look (defaults: Flip → Midnight Black, Minimal → Pure White, Modern → Sunset Gradient, Analog → Apple-inspired Minimal, World → Neon Blue, Word → Warm Beige, Matrix → Terminal Green, LED → Retro Orange, Calendar → Deep Purple, Zen → Forest Green, Blocks → Carbon Lime) |
 | Customization | 12/24 h, seconds, date, weekday, time zone, font family/size/weight/letter spacing, background/text/accent/secondary colours, gradient, background opacity (transparency), 9-point position, alignment, animation speed, reduce motion |
 | World clock | Add cities (curated list + every IANA zone on the system), search, reorder (drag or arrows), remove, compare zones with a time slider; DST handled by the OS zone database via `Intl` |
 | Timer | Count down a duration (days, hours, minutes, with presets) or to a chosen date and time; optional label; pause, resume, +1/+5 min, cancel. The countdown shows on every clock style (dashboard, screensaver and the macOS plug-in), the Home page and the tray; a system notification when it ends, and "Time's up" on the clock for 10 minutes. Up to a year ahead; survives restarts and sleep |
@@ -84,7 +84,7 @@ npm install
 node node_modules/electron/install.js   # only if npm blocked Electron's binary download
 npm run dev           # Vite + Electron with hot reload
 npm test              # 88 unit tests (Vitest)
-npm run test:e2e      # 14 end-to-end tests driving the real app with Playwright
+npm run test:e2e      # 15 end-to-end tests driving the real app with Playwright
 npm run test:mac-saver  # loads Clock Screen Saver.saver off-screen and snapshots it (macOS)
 ```
 
@@ -104,7 +104,7 @@ src/
     platform/       macos.ts (.saver install, pmset) · windows.ts (.scr, registry)
   preload/        contextBridge API (window.chrono)
   renderer/
-    clocks/       the 10 clock styles + registry
+    clocks/       the 11 clock styles + registry
     components/   ClockStage (container-query sized), UI primitives
     pages/        Home, Styles, Themes, World, Customize, Screensaver, About
     lib/          time/Intl helpers, word clock, themes, city search
@@ -159,23 +159,23 @@ that built them, but they are **not ready for unrestricted distribution**:
 Verified on this development machine (macOS 26.7.1, Apple silicon, two displays):
 
 - Unit (88): clock accuracy vs system time, 12/24 h, time zones incl. DST transitions and
-  date-line day shifts, word clock (every minute of the day), all 15 themes (valid colours,
+  date-line day shifts, word clock (every minute of the day), all 16 themes (valid colours,
   readable contrast), per-style themes, settings validation/merging, settings persistence and
   corrupt-file recovery, idle activation logic for every timeout, exit detection, multi-monitor
   plans, Windows `.scr` arguments, macOS `pmset` parsing, city search, timer maths (formatting,
   pause/resume/extend, date-and-time targets, limits, saving and repair).
-- End-to-end (14, real Electron app, headless): every dashboard page, live time accuracy,
+- End-to-end (15, real Electron app, headless): every dashboard page, live time accuracy,
   12/24 switch, per-style colours, theme switching, world clock add/reorder/remove, preview on
   every display + exit by key, exit by mouse (and jitter ignored), selected-display mode with
   and without blanking, pause/resume, saver-only stop permission, a duration timer (start,
-  pause, resume, +5 min, cancel), a date-and-time timer (and refusing a past time), the countdown
-  and "Time's up" on the screensaver with the main process marking it finished, settings after restart.
+  pause, resume, +5 min, cancel), a date-and-time timer (and refusing a past time), the Blocks style filling the screen with
+  its digits inside their blocks, the countdown and "Time's up" on the screensaver with the main process marking it finished, settings after restart.
 - macOS `.saver`: loaded through its principal class off-screen and rendered (snapshot).
 
 Verified on Windows (GitHub Actions `windows-latest`, Windows Server 2025, x64), on every push
 (`.github/workflows/windows.yml`):
 
-- The same 88 unit and 14 end-to-end tests.
+- The same 88 unit and 15 end-to-end tests.
 - The real NSIS installer, run silently, then the installed app (`tests/win/smoke.mjs`):
   files and Start-menu shortcut in place; the app starts packaged as "Clock Screen Saver" with a
   visible window; every page opens; settings saved; preview covers the display full screen,

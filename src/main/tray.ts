@@ -17,6 +17,7 @@ const STYLE_NAMES: Record<ClockStyleId, string> = {
   led: 'Retro LED',
   calendar: 'Calendar',
   zen: 'Zen',
+  blocks: 'Blocks',
 };
 
 export function createTray(opts: {

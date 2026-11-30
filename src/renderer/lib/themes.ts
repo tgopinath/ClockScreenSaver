@@ -147,6 +147,13 @@ export const THEMES: ThemeDef[] = [
     light: false,
     colors: { background: '#121212', text: '#ffffff', accent: '#bdbdbd', muted: '#5c5c5c', gradient: noGradient('#121212') },
   },
+  {
+    id: 'carbon-lime',
+    name: 'Carbon Lime',
+    description: 'Graphite blocks with an electric lime',
+    light: false,
+    colors: { background: '#111214', text: '#f1f2ec', accent: '#d2ff3d', muted: '#70747c', gradient: noGradient('#111214') },
+  },
 ];
 
 export function getTheme(id: ThemeId): ThemeDef {

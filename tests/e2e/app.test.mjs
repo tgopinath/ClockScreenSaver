@@ -100,8 +100,33 @@ describe('ChronoScreen desktop app', () => {
   it('gives every clock style its own colours', async () => {
     await nav(win, 'Clock Styles');
     const colors = await win.locator('.gallery-card .cs-stage').evaluateAll((els) => els.map((el) => getComputedStyle(el).getPropertyValue('--cs-bg').trim()));
-    assert.equal(colors.length, 10);
-    assert.equal(new Set(colors).size, 10, `distinct backgrounds: ${colors.join(' ')}`);
+    assert.equal(colors.length, 11);
+    assert.equal(new Set(colors).size, 11, `distinct backgrounds: ${colors.join(' ')}`);
+  });
+
+  it('fills the whole screen with the Blocks style', async () => {
+    const previous = (await win.evaluate(() => window.chrono.getSettings())).clockStyle;
+    await win.evaluate(() => window.chrono.updateSettings({ clockStyle: 'blocks' }));
+    const saver = await openSaver(app, win, 5);
+    const r = await saver.evaluate(() => {
+      const stage = document.querySelector('.cs-stage').getBoundingClientRect();
+      const tiles = [...document.querySelectorAll('.blocks-tile')].map((t) => t.getBoundingClientRect());
+      const right = Math.max(...tiles.map((t) => t.right)), bottom = Math.max(...tiles.map((t) => t.bottom));
+      const left = Math.min(...tiles.map((t) => t.left)), top = Math.min(...tiles.map((t) => t.top));
+      const digits = [...document.querySelectorAll('.blocks-tile')].filter((t) => t.querySelector('.blocks-digits')).map((t) => {
+        const a = t.getBoundingClientRect(), d = t.querySelector('.blocks-digits').getBoundingClientRect();
+        return d.width <= a.width && d.height <= a.height;
+      });
+      return { cover: (right - left) / stage.width, coverY: (bottom - top) / stage.height, tiles: tiles.length, digits, text: document.querySelector('.blocks-clock').innerText };
+    });
+    assert.ok(r.cover > 0.96 && r.coverY > 0.96, `blocks cover the screen (${r.cover.toFixed(3)} x ${r.coverY.toFixed(3)})`);
+    assert.equal(r.tiles, 4, 'hours, minutes, date and seconds blocks');
+    assert.deepEqual(r.digits, [true, true], 'digits stay inside their blocks');
+    const d = new Date();
+    assert.ok(r.text.includes(String(d.getMinutes()).padStart(2, '0')), r.text);
+    await closing(saver.keyboard.press('Escape'));
+    assert.ok(await waitFor(() => saverWindows(app).length === 0));
+    await win.evaluate((st) => window.chrono.updateSettings({ clockStyle: st }), previous);
   });
 
   it('switches themes and applies their colours', async () => {

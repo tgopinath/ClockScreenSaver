@@ -16,6 +16,7 @@ export const CLOCK_STYLE_IDS = [
   'led',
   'calendar',
   'zen',
+  'blocks',
 ] as const;
 export type ClockStyleId = (typeof CLOCK_STYLE_IDS)[number];
 
@@ -35,6 +36,7 @@ export const THEME_IDS = [
   'terminal-green',
   'sunset-gradient',
   'monochrome',
+  'carbon-lime',
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -180,6 +182,7 @@ export const DEFAULT_STYLE_THEMES: Record<ClockStyleId, ThemeId> = {
   led: 'retro-orange',
   calendar: 'deep-purple',
   zen: 'forest-green',
+  blocks: 'carbon-lime',
 };
 
 const emptyOverrides = () =>
