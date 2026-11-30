@@ -4,3 +4,4 @@ release/
 native/macos/build/
 *.log
 .DS_Store
+release-win/

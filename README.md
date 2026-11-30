@@ -9,8 +9,12 @@ macOS builds are on the [Releases page](https://github.com/tgopinath/ChronoScree
 `ChronoScreen-<version>-mac-arm64.dmg` (Apple silicon) and `ChronoScreen-<version>-mac-x64.dmg` (Intel, untested).
 They are **ad-hoc signed and not notarized**: open the DMG, drag ChronoScreen to Applications, then
 right-click the app and choose **Open** the first time (on macOS 15 or later: try to open it once, then
-**Open Anyway** in *System Settings › Privacy & Security*). There is no Windows download yet — the Windows
-code is in this repo but has not been built or tested on Windows.
+**Open Anyway** in *System Settings › Privacy & Security*).
+
+Windows builds are on the same page: `ChronoScreen-Setup-<version>-x64.exe` (installer, per-user),
+`ChronoScreen-Setup-<version>-arm64.exe` (Windows on ARM) and `ChronoScreen-Portable-<version>.exe` (x64, no
+install). They were cross-built on a Mac and **have not been tested on Windows yet**. They are unsigned, so
+SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.
 
 Release DMGs are built with `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac`, the `.app` bundles are
 then sealed with `codesign --force --deep --sign -`, and the DMGs re-made with
@@ -164,7 +168,7 @@ Verified on this development machine (macOS 26.7.1, Apple silicon, two displays)
 
 Not verified here — please check before release:
 
-- **Windows**: nothing was run on Windows. The `.scr` flow, registry writes, tray click,
+- **Windows**: the installers were cross-built on macOS but nothing was run on Windows. The `.scr` flow, registry writes, tray click,
   transparency and multi-monitor behaviour on Windows 10/11 are implemented but untested.
 - **Real idle activation**: idle logic is unit-tested and wired to the OS counter, but the
   tests don't wait out a real idle period.
