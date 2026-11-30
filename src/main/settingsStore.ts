@@ -5,7 +5,7 @@ import { defaultSettings, mergeSettings, normalizeSettings, type DeepPartial, ty
 
 /**
  * Settings persisted as JSON in the per-user app data folder
- * (macOS: ~/Library/Application Support/ChronoScreen, Windows: %APPDATA%\ChronoScreen).
+ * (macOS: ~/Library/Application Support/Clock Screen Saver, Windows: %APPDATA%\Clock Screen Saver).
  * Writes are atomic (temp file + rename) and debounced.
  */
 export class SettingsStore extends EventEmitter {

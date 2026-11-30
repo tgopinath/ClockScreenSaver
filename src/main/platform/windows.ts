@@ -14,11 +14,11 @@ const DESKTOP_KEY = 'HKCU\\Control Panel\\Desktop';
  * Windows integration.
  *
  * A Windows screen saver is an executable renamed to .scr that Windows starts with
- * /s (run), /c (configure) or /p <hwnd> (preview). ChronoScreen's executable understands
+ * /s (run), /c (configure) or /p <hwnd> (preview). Clock Screen Saver's executable understands
  * those arguments (see src/shared/scrArgs.ts and src/main/index.ts), so installing:
- *   - installer build: copies ChronoScreen.exe → ChronoScreen.scr next to it (the per-user
+ *   - installer build: copies Clock Screen Saver.exe → ClockScreenSaver.scr next to it (the per-user
  *     install folder is writable and the .scr finds its resources there);
- *   - portable build: copies the single portable .exe → %LOCALAPPDATA%\ChronoScreen\ChronoScreen.scr;
+ *   - portable build: copies the single portable .exe → %LOCALAPPDATA%\Clock Screen Saver\ClockScreenSaver.scr;
  * then registers it as the current user's screen saver (HKCU\Control Panel\Desktop).
  */
 export class WindowsIntegration implements NativeIntegration {
@@ -33,9 +33,9 @@ export class WindowsIntegration implements NativeIntegration {
     if (!src) return null;
     if (process.env.PORTABLE_EXECUTABLE_FILE) {
       const base = process.env.LOCALAPPDATA ?? app.getPath('userData');
-      return path.join(base, 'ChronoScreen', 'ChronoScreen.scr');
+      return path.join(base, 'Clock Screen Saver', 'ClockScreenSaver.scr');
     }
-    return path.join(path.dirname(src), 'ChronoScreen.scr');
+    return path.join(path.dirname(src), 'ClockScreenSaver.scr');
   }
 
   private async registeredScr(): Promise<string | null> {
@@ -69,8 +69,8 @@ export class WindowsIntegration implements NativeIntegration {
       installed,
       installedPath: installed ? target : null,
       detail: installed
-        ? 'ChronoScreen is your Windows screen saver.'
-        : 'Not registered. Registering makes ChronoScreen the Windows screen saver for your account.',
+        ? 'Clock Screen Saver is your Windows screen saver.'
+        : 'Not registered. Registering makes Clock Screen Saver the Windows screen saver for your account.',
     };
   }
 

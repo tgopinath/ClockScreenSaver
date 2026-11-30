@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, nativeTheme, type MenuItemConstructorOptions } from 'electron';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { IPC, type PageId } from '../shared/ipc';
 import { parseScrArgs } from '../shared/scrArgs';
@@ -8,10 +9,25 @@ import { createNativeIntegration } from './platform';
 import { ScreensaverController } from './screensaver';
 import { SettingsStore } from './settingsStore';
 
-app.setName('ChronoScreen');
-if (process.platform === 'win32') app.setAppUserModelId('com.chronoscreen.app');
+app.setName('Clock Screen Saver');
+if (process.platform === 'win32') app.setAppUserModelId('com.clockscreensaver.app');
 // Tests and side-by-side installs can isolate their settings folder.
 if (process.env.CHRONOSCREEN_USER_DATA) app.setPath('userData', path.resolve(process.env.CHRONOSCREEN_USER_DATA));
+else migrateLegacySettings();
+
+/** Before 1.1 the app was called ChronoScreen; carry its settings over once. */
+function migrateLegacySettings() {
+  try {
+    const dest = path.join(app.getPath('userData'), 'settings.json');
+    const old = path.join(app.getPath('appData'), 'ChronoScreen', 'settings.json');
+    if (!fs.existsSync(dest) && fs.existsSync(old)) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(old, dest);
+    }
+  } catch {
+    /* start with defaults */
+  }
+}
 if (headlessTest && process.platform === 'darwin') app.dock?.hide();
 
 const scr = process.platform === 'win32' ? parseScrArgs(process.argv, process.execPath) : { mode: 'none' as const, hwnd: null };
@@ -26,7 +42,7 @@ if (scr.mode === 'preview') {
   runAsApp();
 }
 
-/** Windows started ChronoScreen.scr with /s: show the clock, exit on input. No tray, no dashboard. */
+/** Windows started Clock Screen Saver.scr with /s: show the clock, exit on input. No tray, no dashboard. */
 function runAsSystemScreensaver() {
   app.whenReady().then(async () => {
     const store = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'));
@@ -76,7 +92,7 @@ function runAsApp() {
       minWidth: 960,
       minHeight: 640,
       show: false,
-      title: 'ChronoScreen',
+      title: 'Clock Screen Saver',
       backgroundColor: dark ? '#0e0f12' : '#f6f6f4',
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
       trafficLightPosition: { x: 18, y: 18 },
@@ -94,7 +110,7 @@ function runAsApp() {
     win.once('ready-to-show', () => !headlessTest && win.show());
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    // Closing the window keeps ChronoScreen running in the tray/menu bar.
+    // Closing the window keeps Clock Screen Saver running in the tray/menu bar.
     win.on('close', (e) => {
       if (!quitting) {
         e.preventDefault();
@@ -155,9 +171,9 @@ function buildAppMenu(openDashboard: (p?: PageId) => void, preview: () => void, 
     ...(isMac
       ? [
           {
-            label: 'ChronoScreen',
+            label: 'Clock Screen Saver',
             submenu: [
-              { label: 'About ChronoScreen', click: () => openDashboard('about') },
+              { label: 'About Clock Screen Saver', click: () => openDashboard('about') },
               { type: 'separator' as const },
               { label: 'Settings…', accelerator: 'Cmd+,', click: () => openDashboard('screensaver') },
               { type: 'separator' as const },
@@ -165,7 +181,7 @@ function buildAppMenu(openDashboard: (p?: PageId) => void, preview: () => void, 
               { role: 'hideOthers' as const },
               { role: 'unhide' as const },
               { type: 'separator' as const },
-              { label: 'Quit ChronoScreen', accelerator: 'Cmd+Q', click: quit },
+              { label: 'Quit Clock Screen Saver', accelerator: 'Cmd+Q', click: quit },
             ],
           },
         ]

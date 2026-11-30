@@ -24,7 +24,7 @@ export function AboutPage() {
             <div className="about-hero">
               <img src="./icon.png" alt="" width={72} height={72} />
               <div>
-                <h2>ChronoScreen</h2>
+                <h2>Clock Screen Saver</h2>
                 <p className="muted">Clock screensavers for macOS and Windows.</p>
                 {info && <p className="small">Version {info.version}</p>}
               </div>
@@ -34,7 +34,7 @@ export function AboutPage() {
             <div className="hint-row">
               <ShieldCheck size={18} />
               <span>
-                ChronoScreen works entirely offline. It makes no network requests, needs no account, and keeps settings in a
+                Clock Screen Saver works entirely offline. It makes no network requests, needs no account, and keeps settings in a
                 local file on this computer.
               </span>
             </div>

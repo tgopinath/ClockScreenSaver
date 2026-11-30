@@ -1,9 +1,9 @@
-// Test harness: loads ChronoScreen.saver exactly as the system does (NSBundle principal
+// Test harness: loads Clock Screen Saver.saver exactly as the system does (NSBundle principal
 // class → ScreenSaverView), hosts it in an off-screen window, and writes a PNG snapshot of
 // what it renders. Lets CI / developers verify the plug-in without activating the real
 // screen saver.
 //
-// Usage: SaverHarness <path/to/ChronoScreen.saver> <out.png> [seconds]
+// Usage: SaverHarness <path/to/Clock Screen Saver.saver> <out.png> [seconds]
 import AppKit
 import ScreenSaver
 import WebKit

@@ -247,7 +247,7 @@ export class ScreensaverController extends EventEmitter {
       enableLargerThanScreen: true,
       alwaysOnTop: true,
       roundedCorners: false,
-      title: 'ChronoScreen',
+      title: 'Clock Screen Saver',
       webPreferences: {
         preload: preloadPath(),
         contextIsolation: true,

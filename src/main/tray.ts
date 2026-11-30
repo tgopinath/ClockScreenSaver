@@ -32,7 +32,7 @@ export function createTray(opts: {
   if (process.platform === 'darwin') icon.setTemplateImage(true);
 
   const tray = new Tray(icon);
-  tray.setToolTip('ChronoScreen');
+  tray.setToolTip('Clock Screen Saver');
 
   const rebuild = () => {
     const s = saver.status();
@@ -48,7 +48,7 @@ export function createTray(opts: {
     const template: MenuItemConstructorOptions[] = [
       { label: statusLabel, enabled: false },
       { type: 'separator' },
-      { label: 'Open ChronoScreen', click: () => openDashboard('home') },
+      { label: 'Open Clock Screen Saver', click: () => openDashboard('home') },
       { label: 'Start Screensaver Now', click: () => saver.activate('tray') },
       { type: 'separator' },
       s.paused
@@ -73,7 +73,7 @@ export function createTray(opts: {
       },
       { label: 'Settings…', click: () => openDashboard('screensaver') },
       { type: 'separator' },
-      { label: 'Quit ChronoScreen', click: quit },
+      { label: 'Quit Clock Screen Saver', click: quit },
     ];
     tray.setContextMenu(Menu.buildFromTemplate(template));
   };

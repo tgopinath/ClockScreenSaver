@@ -80,7 +80,7 @@ function browserFallback(): ChronoApi {
     getSaverContext: async () => null,
     setPaused: async () => status(),
     getAppInfo: async () => ({
-      name: 'ChronoScreen',
+      name: 'Clock Screen Saver',
       version: 'browser preview',
       electron: '—',
       chrome: navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] ?? '—',

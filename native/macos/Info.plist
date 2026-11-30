@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>ChronoScreen</string>
+	<string>ClockScreenSaver</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.chronoscreen.saver</string>
+	<string>com.clockscreensaver.saver</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>ChronoScreen</string>
+	<string>Clock Screen Saver</string>
 	<key>CFBundleDisplayName</key>
-	<string>ChronoScreen</string>
+	<string>Clock Screen Saver</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
@@ -23,8 +23,8 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSPrincipalClass</key>
-	<string>ChronoScreenView</string>
+	<string>ClockScreenSaverView</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>ChronoScreen</string>
+	<string>Clock Screen Saver</string>
 </dict>
 </plist>

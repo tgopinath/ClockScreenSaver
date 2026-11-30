@@ -1,7 +1,7 @@
-// ChronoScreen — macOS screen saver plug-in (ScreenSaver.framework).
+// Clock Screen Saver — macOS screen saver plug-in (ScreenSaver.framework).
 //
 // macOS loads .saver bundles into its own screen saver host (legacyScreenSaver), so this
-// is what makes ChronoScreen a *real* system screen saver: it appears in
+// is what makes Clock Screen Saver a *real* system screen saver: it appears in
 // System Settings › Screen Saver, runs at the system idle timeout, honours
 // "Require password after screen saver", and the system handles exit on input.
 //
@@ -12,8 +12,8 @@
 import ScreenSaver
 import WebKit
 
-@objc(ChronoScreenView)
-final class ChronoScreenView: ScreenSaverView {
+@objc(ClockScreenSaverView)
+final class ClockScreenSaverView: ScreenSaverView {
     private var webView: WKWebView?
 
     override init?(frame: NSRect, isPreview: Bool) {
@@ -42,7 +42,7 @@ final class ChronoScreenView: ScreenSaverView {
         addSubview(web)
         webView = web
 
-        let bundle = Bundle(for: ChronoScreenView.self)
+        let bundle = Bundle(for: ClockScreenSaverView.self)
         if let url = bundle.url(forResource: "index", withExtension: "html", subdirectory: "web") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }

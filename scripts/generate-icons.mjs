@@ -1,4 +1,4 @@
-// Renders ChronoScreen's app and tray icons procedurally (signed-distance shapes,
+// Renders Clock Screen Saver's app and tray icons procedurally (signed-distance shapes,
 // 4× supersampling) and writes PNG, ICO and ICNS files. No image libraries needed.
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';

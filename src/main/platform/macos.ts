@@ -10,13 +10,14 @@ import type { NativeIntegration } from './index';
 import { parsePmsetBlocker } from '../../shared/pmset';
 
 const run = promisify(execFile);
-const BUNDLE = 'ChronoScreen.saver';
+const BUNDLE = 'Clock Screen Saver.saver';
+const LEGACY_BUNDLE = 'Clock Screen Saver.saver';
 
 /**
  * macOS integration.
  *
  * A real macOS screen saver must be a ScreenSaver.framework plug-in (.saver bundle) that
- * the system loads into its own host process. ChronoScreen ships one (native/macos) that
+ * the system loads into its own host process. Clock Screen Saver ships one (native/macos) that
  * renders the same clock engine in a WKWebView. Installing copies it to
  * ~/Library/Screen Savers and writes the current settings into the bundle, after which
  * it appears in System Settings › Screen Saver. Settings changes are re-synced into the
@@ -46,8 +47,8 @@ export class MacIntegration implements NativeIntegration {
       installedPath: installed ? this.installedPath() : null,
       detail: available
         ? installed
-          ? 'Installed. Choose “ChronoScreen” in System Settings › Screen Saver.'
-          : 'Not installed. Installing adds ChronoScreen to System Settings › Screen Saver.'
+          ? 'Installed. Choose “Clock Screen Saver” in System Settings › Screen Saver.'
+          : 'Not installed. Installing adds Clock Screen Saver to System Settings › Screen Saver.'
         : 'The native .saver bundle is missing from this build (run “npm run build:mac-saver”).',
     };
   }
@@ -59,12 +60,15 @@ export class MacIntegration implements NativeIntegration {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.rmSync(dest, { recursive: true, force: true });
     fs.cpSync(src, dest, { recursive: true, verbatimSymlinks: true });
+    // The app was called ChronoScreen before 1.1; drop the old plug-in so both aren't listed.
+    fs.rmSync(path.join(path.dirname(dest), LEGACY_BUNDLE), { recursive: true, force: true });
     await this.writeSettings(settings);
     return this.status();
   }
 
   async uninstall(): Promise<NativeIntegrationStatus> {
     fs.rmSync(this.installedPath(), { recursive: true, force: true });
+    fs.rmSync(path.join(path.dirname(this.installedPath()), LEGACY_BUNDLE), { recursive: true, force: true });
     return this.status();
   }
 

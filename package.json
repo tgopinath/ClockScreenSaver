@@ -1,9 +1,9 @@
 {
   "name": "chronoscreen",
-  "productName": "ChronoScreen",
-  "version": "1.0.0",
+  "productName": "Clock Screen Saver",
+  "version": "1.1.0",
   "description": "Beautiful, customizable full-screen clock screensavers for macOS and Windows.",
-  "author": "ChronoScreen",
+  "author": "Clock Screen Saver",
   "license": "MIT",
   "private": true,
   "main": "dist/main/index.js",

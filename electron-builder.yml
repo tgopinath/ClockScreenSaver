@@ -1,6 +1,6 @@
-appId: com.chronoscreen.app
-productName: ChronoScreen
-copyright: Copyright © 2026 ChronoScreen
+appId: com.clockscreensaver.app
+productName: Clock Screen Saver
+copyright: Copyright © 2026 Clock Screen Saver
 directories:
   output: release
   buildResources: build
@@ -13,7 +13,7 @@ extraResources:
     to: assets
     filter: ["icon.png", "tray*.png", "trayTemplate*.png"]
 asar: true
-artifactName: "${productName}-${version}-${os}-${arch}.${ext}"
+artifactName: "Clock-Screen-Saver-${version}-${os}-${arch}.${ext}"
 
 mac:
   category: public.app-category.lifestyle
@@ -25,11 +25,11 @@ mac:
       arch: [arm64, x64]
   extendInfo:
     LSUIElement: false
-    NSHumanReadableCopyright: Copyright © 2026 ChronoScreen
+    NSHumanReadableCopyright: Copyright © 2026 Clock Screen Saver
   # The native ScreenSaver.framework plug-in ships inside the app's Resources.
   extraResources:
-    - from: native/macos/build/ChronoScreen.saver
-      to: ChronoScreen.saver
+    - from: "native/macos/build/Clock Screen Saver.saver"
+      to: "Clock Screen Saver.saver"
   hardenedRuntime: true
   gatekeeperAssess: false
   # Set CSC_LINK / CSC_KEY_PASSWORD (Developer ID) and APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
@@ -57,8 +57,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: ChronoScreen
-  artifactName: "${productName}-Setup-${version}-${arch}.${ext}"
+  shortcutName: Clock Screen Saver
+  artifactName: "Clock-Screen-Saver-Setup-${version}-${arch}.${ext}"
 
 portable:
-  artifactName: "${productName}-Portable-${version}.${ext}"
+  artifactName: "Clock-Screen-Saver-Portable-${version}.${ext}"

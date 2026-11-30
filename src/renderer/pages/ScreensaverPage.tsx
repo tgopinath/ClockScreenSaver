@@ -89,9 +89,9 @@ function NativeIntegrationCard() {
       title={title}
       subtitle={
         status.kind === 'macos-saver'
-          ? 'Adds ChronoScreen to System Settings › Screen Saver, so macOS itself runs it — including at the login window timeout and with “Require password after screen saver”.'
+          ? 'Adds Clock Screen Saver to System Settings › Screen Saver, so macOS itself runs it — including at the login window timeout and with “Require password after screen saver”.'
           : status.kind === 'windows-scr'
-            ? 'Registers ChronoScreen.scr as your Windows screen saver, so Windows itself starts it.'
+            ? 'Registers ClockScreenSaver.scr as your Windows screen saver, so Windows itself starts it.'
             : 'Available in the desktop app on macOS and Windows.'
       }
     >
@@ -122,7 +122,7 @@ function NativeIntegrationCard() {
         </div>
       )}
       <p className="muted small note">
-        Use either the system screen saver or ChronoScreen’s own idle activation above — not both — to avoid two screensavers starting together.
+        Use either the system screen saver or Clock Screen Saver’s own idle activation above — not both — to avoid two screensavers starting together.
       </p>
     </Card>
   );
@@ -141,7 +141,7 @@ export function ScreensaverPage({ status }: { status: ScreensaverStatus | null }
     <div className="page">
       <PageHeader
         title="Screensaver Settings"
-        subtitle="When and where ChronoScreen appears."
+        subtitle="When and where Clock Screen Saver appears."
         actions={
           <Button variant="primary" icon={<Play size={15} />} onClick={() => void api.previewScreensaver()}>
             Preview now
@@ -151,7 +151,7 @@ export function ScreensaverPage({ status }: { status: ScreensaverStatus | null }
       <div className="two-col">
         <div className="col">
           <Card title="Activation">
-            <Row label="Start when idle" hint="ChronoScreen watches system idle time from the menu bar / tray">
+            <Row label="Start when idle" hint="Clock Screen Saver watches system idle time from the menu bar / tray">
               <Toggle label="Start when idle" checked={ss.enabled} onChange={(v) => update({ screensaver: { enabled: v } })} />
             </Row>
             <Row label="Idle time" hint="Minutes">

@@ -66,7 +66,7 @@ export function Dashboard() {
           <div className="brand-mark" aria-hidden>
             <Sparkles size={15} />
           </div>
-          <span>ChronoScreen</span>
+          <span>Clock Screen Saver</span>
         </div>
         <nav aria-label="Main">
           {NAV.map((n) => (

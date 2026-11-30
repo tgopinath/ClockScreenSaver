@@ -1,25 +1,27 @@
-# ChronoScreen
+# Clock Screen Saver
+
+*Called ChronoScreen before version 1.1. Settings from ChronoScreen are carried over on first launch, and installing the macOS screen saver removes the old ChronoScreen.saver.*
 
 Full-screen clock screensavers for **macOS** and **Windows**: 10 clock styles, 15 themes,
 a world clock, and deep customization. Runs entirely offline — no account, no network.
 
 ## Download
 
-macOS builds are on the [Releases page](https://github.com/tgopinath/ChronoScreen/releases/latest):
-`ChronoScreen-<version>-mac-arm64.dmg` (Apple silicon) and `ChronoScreen-<version>-mac-x64.dmg` (Intel, untested).
-They are **ad-hoc signed and not notarized**: open the DMG, drag ChronoScreen to Applications, then
+macOS builds are on the [Releases page](https://github.com/tgopinath/ClockScreenSaver/releases/latest):
+`Clock-Screen-Saver-<version>-mac-arm64.dmg` (Apple silicon) and `Clock-Screen-Saver-<version>-mac-x64.dmg` (Intel, untested).
+They are **ad-hoc signed and not notarized**: open the DMG, drag Clock Screen Saver to Applications, then
 right-click the app and choose **Open** the first time (on macOS 15 or later: try to open it once, then
 **Open Anyway** in *System Settings › Privacy & Security*).
 
-Windows builds are on the same page: `ChronoScreen-Setup-<version>-x64.exe` (installer, per-user),
-`ChronoScreen-Setup-<version>-arm64.exe` (Windows on ARM) and `ChronoScreen-Portable-<version>.exe` (x64, no
+Windows builds are on the same page: `Clock-Screen-Saver-Setup-<version>-x64.exe` (installer, per-user),
+`Clock-Screen-Saver-Setup-<version>-arm64.exe` (Windows on ARM) and `Clock-Screen-Saver-Portable-<version>.exe` (x64, no
 install). They were cross-built on a Mac and **have not been tested on Windows yet**. They are unsigned, so
 SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.
 
 Release DMGs are built with `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac`, the `.app` bundles are
 then sealed with `codesign --force --deep --sign -`, and the DMGs re-made with
-`npx electron-builder --mac dmg --<arch> --prepackaged release/<dir>/ChronoScreen.app`. Without the deep
-ad-hoc seal, a downloaded Apple-silicon build reports "ChronoScreen is damaged".
+`npx electron-builder --mac dmg --<arch> --prepackaged release/<dir>/Clock Screen Saver.app`. Without the deep
+ad-hoc seal, a downloaded Apple-silicon build reports "Clock Screen Saver is damaged".
 
 ## Features
 
@@ -30,14 +32,14 @@ ad-hoc seal, a downloaded Apple-silicon build reports "ChronoScreen is damaged".
 | Customization | 12/24 h, seconds, date, weekday, time zone, font family/size/weight/letter spacing, background/text/accent/secondary colours, gradient, background opacity (transparency), 9-point position, alignment, animation speed, reduce motion |
 | World clock | Add cities (curated list + every IANA zone on the system), search, reorder (drag or arrows), remove, compare zones with a time slider; DST handled by the OS zone database via `Intl` |
 | Screensaver | Idle activation after 1/2/5/10/15/30 min, exit on key/click/scroll/mouse movement (adjustable threshold), all displays or selected displays (others blacked out or left alone), preview, pause (30 min / 1 h / 4 h / until resumed), open at login |
-| Native OS integration | macOS: a real `ScreenSaver.framework` plug-in (`ChronoScreen.saver`). Windows: `.scr` registration with `/s` `/c` `/p` argument handling |
+| Native OS integration | macOS: a real `ScreenSaver.framework` plug-in (`Clock Screen Saver.saver`). Windows: `.scr` registration with `/s` `/c` `/p` argument handling |
 | Tray / menu bar | Open, Start Screensaver Now, Pause/Resume, Clock Style, Settings, Quit |
 
 ## How the screensaver works
 
-ChronoScreen offers two independent ways to run. Use **one** of them.
+Clock Screen Saver offers two independent ways to run. Use **one** of them.
 
-### 1. ChronoScreen's own idle activation (default, both platforms)
+### 1. Clock Screen Saver's own idle activation (default, both platforms)
 The app lives in the menu bar / system tray and reads the OS idle counter
 (`powerMonitor.getSystemIdleTime()`, which is `HIDIdleTime` on macOS and `GetLastInputInfo`
 on Windows). It does not poll on a fast timer: after each check it sleeps exactly until the
@@ -55,21 +57,21 @@ saver integration below.
 
 ### 2. System screen saver
 **macOS** — Screensaver Settings → *macOS Screen Saver* → **Install screen saver** copies
-`ChronoScreen.saver` to `~/Library/Screen Savers` and writes your settings into it. Then pick
-**ChronoScreen** in *System Settings › Screen Saver*. macOS then runs it itself, at its own
+`Clock Screen Saver.saver` to `~/Library/Screen Savers` and writes your settings into it. Then pick
+**Clock Screen Saver** in *System Settings › Screen Saver*. macOS then runs it itself, at its own
 timeout, with "Require password after screen saver". Settings changes in the app are
 re-synced into the installed plug-in automatically. The plug-in hosts the same clock engine in a
 `WKWebView` (requires macOS 13+).
 
 **Windows** — Screensaver Settings → *Windows Screen Saver* → **Register as screen saver**
-copies the app's executable to `ChronoScreen.scr` (installer build: next to `ChronoScreen.exe`
-in the per-user install folder; portable build: `%LOCALAPPDATA%\ChronoScreen\`) and sets
+copies the app's executable to `ClockScreenSaver.scr` (installer build: next to `Clock Screen Saver.exe`
+in the per-user install folder; portable build: `%LOCALAPPDATA%\Clock Screen Saver\`) and sets
 `HKCU\Control Panel\Desktop\SCRNSAVE.EXE`, `ScreenSaveActive` and `ScreenSaveTimeOut`.
 Windows then launches it with `/s`. `/c` opens the dashboard; `/p` (the tiny preview in the
 Control Panel dialog) is not supported and exits immediately. You can also right-click
-`ChronoScreen.scr` → **Install**.
+`ClockScreenSaver.scr` → **Install**.
 
-If you use the system screen saver, turn **Start when idle** off in ChronoScreen to avoid two
+If you use the system screen saver, turn **Start when idle** off in Clock Screen Saver to avoid two
 screensavers starting.
 
 ## Development
@@ -82,7 +84,7 @@ node node_modules/electron/install.js   # only if npm blocked Electron's binary 
 npm run dev           # Vite + Electron with hot reload
 npm test              # 81 unit tests (Vitest)
 npm run test:e2e      # 11 end-to-end tests driving the real app with Playwright
-npm run test:mac-saver  # loads ChronoScreen.saver off-screen and snapshots it (macOS)
+npm run test:mac-saver  # loads Clock Screen Saver.saver off-screen and snapshots it (macOS)
 ```
 
 End-to-end tests run with `CHRONOSCREEN_HEADLESS_TEST=1`: no window is shown, there's no tray
@@ -106,20 +108,20 @@ src/
     pages/        Home, Styles, Themes, World, Customize, Screensaver, About
     lib/          time/Intl helpers, word clock, themes, city search
     saverWeb.tsx  entry for the macOS .saver web bundle
-native/macos/     ChronoScreenView.swift, Info.plist, build + test scripts
+native/macos/     ClockScreenSaverView.swift, Info.plist, build + test scripts
 scripts/          esbuild main build, dev runner, icon generator, saver web build
 tests/unit, tests/e2e
 ```
 
-Settings are stored at `~/Library/Application Support/ChronoScreen/settings.json` (macOS) or
-`%APPDATA%\ChronoScreen\settings.json` (Windows). They are validated on every load; a corrupt
+Settings are stored at `~/Library/Application Support/Clock Screen Saver/settings.json` (macOS) or
+`%APPDATA%\Clock Screen Saver\settings.json` (Windows). They are validated on every load; a corrupt
 file is backed up and replaced with defaults.
 
 ## Building installers
 
 ```bash
-npm run dist:mac    # release/ChronoScreen-<v>-mac-{arm64,x64}.dmg and .zip (+ ChronoScreen.saver inside)
-npm run dist:win    # release/ChronoScreen-Setup-<v>-{x64,arm64}.exe (NSIS) and ChronoScreen-Portable-<v>.exe
+npm run dist:mac    # release/Clock-Screen-Saver-<v>-mac-{arm64,x64}.dmg and .zip (+ Clock Screen Saver.saver inside)
+npm run dist:win    # release/Clock-Screen-Saver-Setup-<v>-{x64,arm64}.exe (NSIS) and Clock-Screen-Saver-Portable-<v>.exe
 ```
 
 `dist:mac` must run on macOS (it compiles the Swift plug-in). Windows targets are best built
@@ -142,7 +144,7 @@ that built them, but they are **not ready for unrestricted distribution**:
   2. Hardened runtime (already enabled in `electron-builder.yml`).
   3. **Notarization**: set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` and set
      `mac.notarize: true`. electron-builder submits to Apple's notary service and staples the ticket.
-  4. The nested `ChronoScreen.saver` is signed as part of the app. Note that when installed,
+  4. The nested `Clock Screen Saver.saver` is signed as part of the app. Note that when installed,
      the app rewrites its `settings.js` and re-signs the installed copy **ad hoc**; that copy is
      local to the user and is not quarantined, so it loads, but it no longer carries your
      Developer ID signature.
@@ -183,6 +185,6 @@ Not verified here — please check before release:
   older setups expect 8.3 paths.
 - "Don't start during video" is macOS-only (Windows only exposes other apps' power requests
   to administrators).
-- ChronoScreen's own idle mode does not lock the computer; use the system integration for that.
+- Clock Screen Saver's own idle mode does not lock the computer; use the system integration for that.
 - Background opacity < 100% needs transparent windows; on some Windows GPU/driver setups the
   window may render opaque.
