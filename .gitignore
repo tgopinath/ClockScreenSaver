@@ -5,3 +5,8 @@ native/macos/build/
 *.log
 .DS_Store
 release-win/
+ios/build/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

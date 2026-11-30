@@ -1,0 +1,126 @@
+package com.clockscreensaver.wallpaper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Pure logic shared by the wallpaper and the settings screen: word grid, timer maths, digits. Unit-tested. */
+public final class ClockModel {
+  private ClockModel() {}
+
+  // ------------------------------------------------------------------ word clock (same grid as desktop)
+
+  public static final String[] WORD_GRID = {
+    "ITKISAHALFX",
+    "TENQUARTERZ",
+    "TWENTYFIVEX",
+    "PASTUTOWONE",
+    "TWOTHREEKLM",
+    "FOURFIVESIX",
+    "SEVENEIGHTQ",
+    "NINETENZOPW",
+    "ELEVENLYRSA",
+    "TWELVEHBDSQ",
+    "AMZOCLOCKPM",
+  };
+
+  private static final int[] IT = {0, 0, 1}, IS = {0, 3, 4}, HALF = {0, 6, 9}, M_TEN = {1, 0, 2}, QUARTER = {1, 3, 9},
+      TWENTY = {2, 0, 5}, M_FIVE = {2, 6, 9}, PAST = {3, 0, 3}, TO = {3, 5, 6}, OCLOCK = {10, 3, 8};
+  private static final int[][] HOURS = {
+    {9, 0, 5}, {3, 8, 10}, {4, 0, 2}, {4, 3, 7}, {5, 0, 3}, {5, 4, 7}, {5, 8, 10}, {6, 0, 4}, {6, 5, 9}, {7, 0, 3}, {7, 4, 6}, {8, 0, 5},
+  };
+
+  public static final class WordState {
+    public final boolean[][] lit = new boolean[11][11];
+    public final List<String> words = new ArrayList<>();
+    public int extraMinutes;
+  }
+
+  public static WordState wordGrid(int hour, int minute) {
+    int five = (minute / 5) * 5;
+    List<int[]> spans = new ArrayList<>();
+    spans.add(IT);
+    spans.add(IS);
+    int h = hour;
+    if (five == 0) spans.add(OCLOCK);
+    else {
+      boolean past = five <= 30;
+      int m = past ? five : 60 - five;
+      if (m == 5) spans.add(M_FIVE);
+      else if (m == 10) spans.add(M_TEN);
+      else if (m == 15) spans.add(QUARTER);
+      else if (m == 20) spans.add(TWENTY);
+      else if (m == 25) { spans.add(TWENTY); spans.add(M_FIVE); }
+      else if (m == 30) spans.add(HALF);
+      spans.add(past ? PAST : TO);
+      if (!past) h += 1;
+    }
+    spans.add(HOURS[h % 12]);
+    WordState s = new WordState();
+    spans.sort((a, b) -> a[0] != b[0] ? a[0] - b[0] : a[1] - b[1]);
+    for (int[] sp : spans) {
+      for (int c = sp[1]; c <= sp[2]; c++) s.lit[sp[0]][c] = true;
+      s.words.add(WORD_GRID[sp[0]].substring(sp[1], sp[2] + 1));
+    }
+    s.extraMinutes = minute - five;
+    return s;
+  }
+
+  // ------------------------------------------------------------------ digits
+
+  /** {hours, minutes, seconds, period or null}. */
+  public static String[] digits(int hour, int minute, int second, boolean hour12) {
+    if (!hour12) return new String[] {pad(hour), pad(minute), pad(second), null};
+    int h = hour % 12 == 0 ? 12 : hour % 12;
+    return new String[] {String.valueOf(h), pad(minute), pad(second), hour < 12 ? "AM" : "PM"};
+  }
+
+  static String pad(int n) {
+    return n < 10 ? "0" + n : String.valueOf(n);
+  }
+
+  // ------------------------------------------------------------------ timer (same rules as src/shared/timer.ts)
+
+  public static final long MINUTE = 60_000L, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+  public static final long MAX_TIMER_MS = 366 * DAY;
+  public static final long DONE_SHOW_MS = 10 * MINUTE;
+
+  public enum Phase { IDLE, RUNNING, PAUSED, DONE }
+
+  public static final class Timer {
+    public long endsAt; // 0 = none
+    public long pausedRemaining; // 0 = not paused
+    public long totalMs;
+    public long finishedAt; // 0 = none
+    public String label = "";
+  }
+
+  public static Phase phase(Timer t, long now) {
+    if (t.pausedRemaining > 0) return Phase.PAUSED;
+    if (t.endsAt > 0) return t.endsAt <= now ? Phase.DONE : Phase.RUNNING;
+    if (t.finishedAt > 0 && now >= t.finishedAt && now - t.finishedAt < DONE_SHOW_MS) return Phase.DONE;
+    return Phase.IDLE;
+  }
+
+  public static long remaining(Timer t, long now) {
+    if (t.pausedRemaining > 0) return t.pausedRemaining;
+    if (t.endsAt > 0) return Math.max(0, t.endsAt - now);
+    return 0;
+  }
+
+  /** "04:05", "1:04:05", "2d 03:04:05"; seconds round up. */
+  public static String formatRemaining(long ms) {
+    long total = Math.max(0, (ms + 999) / 1000);
+    long d = total / 86400, h = (total % 86400) / 3600, m = (total % 3600) / 60, s = total % 60;
+    if (d > 0) return String.format(Locale.US, "%dd %02d:%02d:%02d", d, h, m, s);
+    if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
+    return String.format(Locale.US, "%02d:%02d", m, s);
+  }
+
+  /** Why a timer can't start, or null when it can. */
+  public static String validate(long ms) {
+    if (ms < 1000) return "Pick a time in the future.";
+    if (ms > MAX_TIMER_MS) return "Timers can be up to one year.";
+    return null;
+  }
+}

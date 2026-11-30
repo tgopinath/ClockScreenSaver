@@ -460,6 +460,8 @@
   grid-template-rows: 1fr;
   gap: 1.4cqmin;
   padding: 1.4cqmin;
+  /* Phones: keep the blocks clear of the notch / Dynamic Island and the home indicator. */
+  padding: max(1.4cqmin, env(safe-area-inset-top, 0px)) max(1.4cqmin, env(safe-area-inset-right, 0px)) max(1.4cqmin, env(safe-area-inset-bottom, 0px)) max(1.4cqmin, env(safe-area-inset-left, 0px));
   font-variant-numeric: tabular-nums;
   align-items: stretch;
   justify-items: stretch;
@@ -534,4 +536,4 @@
 }
 .is-preview .blocks-seconds i { transition: none; }
 /* Blocks fills the screen; keep the timer clear of the date and seconds strip. */
-.style-blocks .cs-timer { top: 3.2cqmin; bottom: auto; }
+.style-blocks .cs-timer { top: calc(3.2cqmin + env(safe-area-inset-top, 0px)); bottom: auto; }
