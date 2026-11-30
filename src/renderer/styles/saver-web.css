@@ -1,0 +1,3 @@
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none; }
+.saver-web { position: fixed; inset: 0; }
+.saver-web > .cs-stage { position: absolute; inset: 0; }

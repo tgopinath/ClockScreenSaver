@@ -1,0 +1,64 @@
+appId: com.chronoscreen.app
+productName: ChronoScreen
+copyright: Copyright © 2026 ChronoScreen
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+  - "!**/*.map"
+extraResources:
+  - from: build
+    to: assets
+    filter: ["icon.png", "tray*.png", "trayTemplate*.png"]
+asar: true
+artifactName: "${productName}-${version}-${os}-${arch}.${ext}"
+
+mac:
+  category: public.app-category.lifestyle
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  extendInfo:
+    LSUIElement: false
+    NSHumanReadableCopyright: Copyright © 2026 ChronoScreen
+  # The native ScreenSaver.framework plug-in ships inside the app's Resources.
+  extraResources:
+    - from: native/macos/build/ChronoScreen.saver
+      to: ChronoScreen.saver
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  # Set CSC_LINK / CSC_KEY_PASSWORD (Developer ID) and APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD /
+  # APPLE_TEAM_ID to sign and notarize. Without them the build is unsigned (ad-hoc).
+  notarize: false
+
+dmg:
+  title: "${productName} ${version}"
+  contents:
+    - { x: 150, y: 190 }
+    - { x: 390, y: 190, type: link, path: /Applications }
+  window: { width: 540, height: 380 }
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ChronoScreen
+  artifactName: "${productName}-Setup-${version}-${arch}.${ext}"
+
+portable:
+  artifactName: "${productName}-Portable-${version}.${ext}"

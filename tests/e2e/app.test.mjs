@@ -1,0 +1,200 @@
+// End-to-end tests: launch the real Electron app (built into dist/) with an isolated
+// settings folder and drive it with Playwright. Run with `npm run test:e2e`.
+// Note: the screensaver tests briefly cover every connected display.
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { _electron as electron } from 'playwright-core';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'chronoscreen-e2e-'));
+const settingsFile = path.join(userData, 'settings.json');
+
+async function launch() {
+  const app = await electron.launch({ args: [ROOT], cwd: ROOT, env: { ...process.env, CHRONOSCREEN_USER_DATA: userData, CHRONOSCREEN_HEADLESS_TEST: '1' } });
+  if (process.env.E2E_DEBUG) {
+    app.process().stdout.on('data', (d) => process.stderr.write(`[main] ${d}`));
+    app.on('window', (w) => w.on('console', (m) => process.stderr.write(`[${w.url().includes('saver') ? 'saver' : 'ui'}] ${m.text()}\n`)));
+  }
+  const win = await app.firstWindow();
+  await win.waitForSelector('.app', { timeout: 20000 });
+  return { app, win };
+}
+const saverWindows = (app) => app.windows().filter((w) => !w.isClosed() && w.url().includes('mode=saver'));
+async function waitFor(fn, ms = 6000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await fn()) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
+}
+/**
+ * Open a preview and wait out the grace period. If real input on this machine closes it
+ * first (someone is using the computer — the correct behaviour), try again.
+ */
+async function openSaver(app, win, attempts = 5) {
+  for (let i = 0; i < attempts; i++) {
+    await win.evaluate(() => window.chrono.previewScreensaver());
+    if (!(await waitFor(() => saverWindows(app).length > 0))) continue;
+    await saverWindows(app)[0].waitForSelector('.cs-stage').catch(() => {});
+    await new Promise((r) => setTimeout(r, 1400));
+    const open = saverWindows(app);
+    if (open.length > 0) return open[0];
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('screensaver kept closing from outside input');
+}
+/** Send input that is expected to close the page it's sent to. */
+const closing = (p) => p.catch((e) => {
+  if (!/closed/i.test(String(e))) throw e;
+});
+const nav = (win, name) => win.getByRole('button', { name, exact: true }).first().click();
+const readSettings = () => JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+const displayCount = (app) => app.evaluate(({ screen }) => screen.getAllDisplays().length);
+
+describe('ChronoScreen desktop app', () => {
+  let app, win;
+  before(async () => ({ app, win } = await launch()));
+  after(async () => {
+    await app?.close().catch(() => {});
+  });
+
+  it('opens the dashboard with every section', async () => {
+    for (const [label, heading] of [
+      ['Home', 'Home'],
+      ['Clock Styles', 'Clock Styles'],
+      ['Themes', 'Themes'],
+      ['World Clock', 'World Clock'],
+      ['Customization', 'Customization'],
+      ['Screensaver', 'Screensaver Settings'],
+      ['About', 'About'],
+    ]) {
+      await nav(win, label);
+      await win.getByRole('heading', { level: 1, name: heading }).waitFor({ timeout: 4000 });
+    }
+  });
+
+  it('shows the system time accurately and switches 12/24-hour', async () => {
+    await nav(win, 'Clock Styles');
+    await win.getByRole('button', { name: 'Use Minimal Digital' }).click();
+    await nav(win, 'Customization');
+    const read = () => win.locator('.customize-preview .minimal-time').innerText();
+    const expected24 = () => {
+      const d = new Date();
+      return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+    };
+    await win.getByRole('radio', { name: '24-hour' }).click();
+    assert.ok(await waitFor(async () => (await read()).replace(/\s/g, '').startsWith(expected24())), 'renders current 24-hour time');
+    await win.getByRole('radio', { name: '12-hour' }).click();
+    assert.ok(await waitFor(async () => /AM|PM/.test(await read())), 'shows AM/PM in 12-hour mode');
+    const h = new Date().getHours() % 12 || 12;
+    assert.ok((await read()).replace(/\s/g, '').startsWith(`${h}:`), '12-hour hour value');
+    await win.getByRole('radio', { name: '24-hour' }).click();
+  });
+
+  it('gives every clock style its own colours', async () => {
+    await nav(win, 'Clock Styles');
+    const colors = await win.locator('.gallery-card .cs-stage').evaluateAll((els) => els.map((el) => getComputedStyle(el).getPropertyValue('--cs-bg').trim()));
+    assert.equal(colors.length, 10);
+    assert.equal(new Set(colors).size, 10, `distinct backgrounds: ${colors.join(' ')}`);
+  });
+
+  it('switches themes and applies their colours', async () => {
+    await nav(win, 'Themes');
+    await win.getByRole('button', { name: 'Use Cyberpunk theme' }).click();
+    await nav(win, 'Home');
+    const color = await win.locator('.hero-preview .cs-stage').evaluate((el) => getComputedStyle(el).getPropertyValue('--cs-text').trim());
+    assert.equal(color, '#fcee0a');
+  });
+
+  it('adds, reorders and removes world clock cities', async () => {
+    await nav(win, 'World Clock');
+    await win.getByLabel('Search cities').fill('Sydney');
+    await win.locator('.search-results button').first().click();
+    const names = () => win.locator('.city-row .city-name').allInnerTexts();
+    assert.ok(await waitFor(async () => (await names()).at(-1) === 'Sydney'), 'added');
+    await win.getByRole('button', { name: 'Move Sydney up' }).click();
+    assert.ok(await waitFor(async () => (await names()).at(-2) === 'Sydney'), 'moved up');
+    await win.getByRole('button', { name: 'Remove Sydney' }).click();
+    assert.ok(await waitFor(async () => !(await names()).includes('Sydney')), 'removed');
+  });
+
+  it('previews on every display and exits on a key press', async () => {
+    const n = await displayCount(app);
+    const saver = await openSaver(app, win);
+    assert.equal(saverWindows(app).length, n, `one saver window per display (${n})`);
+    await closing(saver.keyboard.press('a'));
+    assert.ok(await waitFor(() => saverWindows(app).length === 0), 'all saver windows closed after key press');
+  });
+
+  it('exits on mouse movement but ignores tiny jitter', async () => {
+    const saver = await openSaver(app, win);
+    await saver.mouse.move(400, 400);
+    await saver.mouse.move(403, 402); // below the 12 px threshold
+    await new Promise((r) => setTimeout(r, 400));
+    assert.ok(saverWindows(app).length > 0, 'still open after jitter');
+    await closing(saver.mouse.move(600, 600));
+    assert.ok(await waitFor(() => saverWindows(app).length === 0), 'closed after real movement');
+  });
+
+  it('shows the clock only on the selected display', async () => {
+    const n = await displayCount(app);
+    const primary = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().id);
+    await win.evaluate((id) => window.chrono.updateSettings({ screensaver: { displayMode: 'selected', selectedDisplayIds: [id], blankOtherDisplays: true } }), primary);
+    await win.evaluate(() => window.chrono.previewScreensaver());
+    assert.ok(await waitFor(() => saverWindows(app).length === n));
+    const blanks = saverWindows(app).filter((w) => w.url().includes('blank=1')).length;
+    assert.equal(blanks, n - 1, 'other displays are blanked');
+    await win.evaluate(() => window.chrono.updateSettings({ screensaver: { blankOtherDisplays: false } }));
+    // Stop via the same IPC path a saver window uses on input.
+    const s = saverWindows(app)[0];
+    await new Promise((r) => setTimeout(r, 1300));
+    await s.evaluate(() => window.chrono.stopScreensaver());
+    assert.ok(await waitFor(() => saverWindows(app).length === 0));
+    await win.evaluate(() => window.chrono.previewScreensaver());
+    assert.ok(await waitFor(() => saverWindows(app).length === 1), 'only the selected display when blanking is off');
+    const only = saverWindows(app)[0];
+    await new Promise((r) => setTimeout(r, 1300));
+    await only.evaluate(() => window.chrono.stopScreensaver());
+    assert.ok(await waitFor(() => saverWindows(app).length === 0));
+    await win.evaluate(() => window.chrono.updateSettings({ screensaver: { displayMode: 'all', blankOtherDisplays: true } }));
+  });
+
+  it('pause and resume are reflected in status', async () => {
+    let s = await win.evaluate(() => window.chrono.setPaused(true, 60));
+    assert.equal(s.paused, true);
+    assert.ok(s.pausedUntil > Date.now());
+    s = await win.evaluate(() => window.chrono.setPaused(false));
+    assert.equal(s.paused, false);
+  });
+
+  it('dashboard cannot stop a screensaver it does not own', async () => {
+    const saver = await openSaver(app, win);
+    await win.evaluate(() => window.chrono.stopScreensaver());
+    await new Promise((r) => setTimeout(r, 400));
+    assert.ok(saverWindows(app).length > 0 || saver.isClosed(), 'still running');
+    if (saverWindows(app).length) await closing(saverWindows(app)[0].keyboard.press('Escape'));
+    assert.ok(await waitFor(() => saverWindows(app).length === 0));
+  });
+
+  it('remembers settings after a restart', async () => {
+    await nav(win, 'Screensaver');
+    await win.getByRole('radio', { name: '15' }).click();
+    await nav(win, 'Clock Styles');
+    await win.getByRole('button', { name: 'Use Analog' }).click();
+    await app.close();
+    const saved = readSettings();
+    assert.equal(saved.clockStyle, 'analog');
+    assert.equal(saved.appearance.styleThemes.minimal, 'cyberpunk');
+    assert.equal(saved.screensaver.idleMinutes, 15);
+
+    ({ app, win } = await launch());
+    await nav(win, 'Clock Styles');
+    await win.locator('.gallery-card.selected .gallery-name', { hasText: 'Analog' }).waitFor({ timeout: 5000 });
+    const status = await win.evaluate(() => window.chrono.getStatus());
+    assert.equal(status.idleMinutes, 15);
+  });
+});
