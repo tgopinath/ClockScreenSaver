@@ -15,7 +15,7 @@ right-click the app and choose **Open** the first time (on macOS 15 or later: tr
 
 Windows builds are on the same page: `Clock-Screen-Saver-Setup-<version>-x64.exe` (installer, per-user),
 `Clock-Screen-Saver-Setup-<version>-arm64.exe` (Windows on ARM) and `Clock-Screen-Saver-Portable-<version>.exe` (x64, no
-install). They were cross-built on a Mac and **have not been tested on Windows yet**. They are unsigned, so
+install). They are built and tested on Windows by CI (x64; the ARM installer isn't run yet; see Testing status). They are unsigned, so
 SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.
 
 Release DMGs are built with `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac`, the `.app` bundles are
@@ -172,10 +172,27 @@ Verified on this development machine (macOS 26.7.1, Apple silicon, two displays)
   and "Time's up" on the screensaver with the main process marking it finished, settings after restart.
 - macOS `.saver`: loaded through its principal class off-screen and rendered (snapshot).
 
+Verified on Windows (GitHub Actions `windows-latest`, Windows Server 2025, x64), on every push
+(`.github/workflows/windows.yml`):
+
+- The same 88 unit and 14 end-to-end tests.
+- The real NSIS installer, run silently, then the installed app (`tests/win/smoke.mjs`):
+  files and Start-menu shortcut in place; the app starts packaged as "Clock Screen Saver" with a
+  visible window; every page opens; settings saved; preview covers the display full screen,
+  always on top, and closes on a key; a timer counts down and finishes; registering writes
+  `ClockScreenSaver.scr` and `SCRNSAVE.EXE` / `ScreenSaveActive` / `ScreenSaveTimeOut`;
+  `ClockScreenSaver.scr /s` shows the full-screen clock with no dashboard, `/c` opens the
+  settings, `/p` exits; unregistering removes the file and the registry value; the portable
+  `.exe` starts; the silent uninstaller removes the app.
+- The release's x64 and arm64 installers and the portable `.exe` are the exact files built and
+  tested by that run.
+
 Not verified here — please check before release:
 
-- **Windows**: the installers were cross-built on macOS but nothing was run on Windows. The `.scr` flow, registry writes, tray click,
-  transparency and multi-monitor behaviour on Windows 10/11 are implemented but untested.
+- **Windows on ARM**: the arm64 installer is built but has not been run.
+- **Windows on a real PC**: the CI machine has one display, no user at the keyboard and no
+  SmartScreen prompt, so multi-monitor layouts, the tray menu, transparency on consumer GPUs
+  and the timer notification's appearance are not yet seen on a physical Windows 10/11 PC.
 - **Real idle activation**: idle logic is unit-tested and wired to the OS counter, but the
   tests don't wait out a real idle period.
 - **The installed macOS screen saver inside System Settings** (legacyScreenSaver host,

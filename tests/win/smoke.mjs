@@ -137,7 +137,7 @@ await step('preview covers every display with a full-screen, always-on-top windo
   assert.ok(await waitFor(() => saverWindows(app).length === 0, 5000), 'closes on a key press');
 });
 
-await step('a timer counts down on the clock and finishes, with a notification', async () => {
+await step('a timer counts down and finishes (Time's up)', async () => {
   await win.evaluate(() => window.chrono.updateSettings({ timer: { endsAt: Date.now() + 6000, totalMs: 6000, label: 'Windows test', pausedRemainingMs: null, finishedAt: null } }));
   await win.getByRole('button', { name: 'Timer', exact: true }).first().click();
   await win.getByTestId('timer-remaining').waitFor({ timeout: 8000 });

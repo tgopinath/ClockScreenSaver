@@ -224,7 +224,7 @@ figcaption b{color:var(--ink)}
             <li>Run the installer and follow the steps.</li>
             <li>If SmartScreen says “Windows protected your PC”, choose More info, then Run anyway.</li>
           </ol>
-          <p class="more">On a Windows on ARM PC? Get the ARM installer from the <a href="https://github.com/tgopinath/ClockScreenSaver/releases/latest">release page</a>.</p>
+          <p class="more">Tested on Windows. On a Windows on ARM PC? Get the ARM installer (not yet tried) from the <a href="https://github.com/tgopinath/ClockScreenSaver/releases/latest">release page</a>.</p>
         </div>
       </div>
     </div>
@@ -235,9 +235,9 @@ figcaption b{color:var(--ink)}
       <div class="honest">
         <span class="k">Testing status</span>
         <ul>
-          <li>macOS (Apple silicon, two displays): 81 unit tests (clock accuracy, time zones and daylight saving, every minute of the word clock, theme contrast, idle and exit logic) and 11 end-to-end tests that drive the real app headlessly.</li>
+          <li>macOS (Apple silicon, two displays): 88 unit tests (clock accuracy, time zones and daylight saving, every minute of the word clock, theme contrast, idle and exit logic, timer maths) and 14 end-to-end tests that drive the real app headlessly.</li>
           <li>The macOS screen saver plug-in was loaded and rendered off-screen; running it inside System Settings and on Intel Macs hasn’t been checked.</li>
-          <li id="win-status">Windows: the installers are built; testing on Windows is in progress.</li>
+          <li id="win-status">Windows (x64, on a Windows Server 2025 machine on every change): the same unit and app tests, plus the real installer, the installed app, the full-screen preview, a timer, registering ClockScreenSaver.scr and starting it as Windows does (/s, /c, /p), the portable build and the uninstaller. The ARM installer and multi-monitor setups on a physical PC are not yet tried.</li>
           <li>The app’s own idle mode doesn’t lock the computer; use the system screen saver for that.</li>
         </ul>
       </div>
