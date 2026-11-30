@@ -2,8 +2,9 @@
 
 *Called ChronoScreen before version 1.1. Settings from ChronoScreen are carried over on first launch, and installing the macOS screen saver removes the old ChronoScreen.saver.*
 
-Full-screen clock screensavers for **macOS** and **Windows**: 11 clock styles, 16 themes,
-a world clock, and deep customization. Runs entirely offline — no account, no network.
+Full-screen clock screensavers for **macOS** and **Windows**, a **live wallpaper for Android**, and a
+night-clock app with widgets for **iPhone**: 11 clock styles, 16 themes, a world clock, a countdown timer and
+deep customization. Runs entirely offline — no account, no network.
 
 ## Download
 
@@ -17,6 +18,14 @@ Windows builds are on the same page: `Clock-Screen-Saver-Setup-<version>-x64.exe
 `Clock-Screen-Saver-Setup-<version>-arm64.exe` (Windows on ARM) and `Clock-Screen-Saver-Portable-<version>.exe` (x64, no
 install). They are built and tested on Windows by CI (x64; the ARM installer isn't run yet; see Testing status). They are unsigned, so
 SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.
+
+**Android** — `Clock-Screen-Saver-Android-<version>.apk` on the same page (Android 8 or later). Open it on the
+phone and allow installing from your browser or Files app when asked; it isn't on Google Play. Then open
+Clock Screen Saver and tap **Set as live wallpaper**.
+
+**iPhone** — not downloadable: iOS apps can only be installed from the App Store or built yourself. Open
+`ios/ClockScreenSaver.xcodeproj` in Xcode (after `npm ci && npm run build:saver-web`), choose your own team under
+*Signing & Capabilities* for both targets, and run it on your iPhone.
 
 Release DMGs are built with `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac`, the `.app` bundles are
 then sealed with `codesign --force --deep --sign -`, and the DMGs re-made with
@@ -74,6 +83,39 @@ Control Panel dialog) is not supported and exits immediately. You can also right
 
 If you use the system screen saver, turn **Start when idle** off in Clock Screen Saver to avoid two
 screensavers starting.
+
+## Phones
+
+### Android: a real live wallpaper (`android/`)
+A native `WallpaperService` in Java (no extra libraries). All 11 clock styles are redrawn natively on a
+`Canvas` (`ClockRenderer.java`) following the desktop designs, with the same 16 themes and per-style theme
+choice, 12/24 h, seconds, date, and the timer. It works on the Home Screen and the Lock Screen.
+
+- Battery: it redraws once a second, aligned to the wall clock (Matrix ~12 fps), on its own thread, and stops
+  completely when the wallpaper isn't visible (screen off, an app covering it).
+- It reports its colours to Android (`onComputeColors`), so the launcher and status bar switch to dark text
+  on light themes, and it keeps clear of the status and navigation bars.
+- On phones the compact clocks sit in the upper part of the screen, clear of the app icons (a setting).
+- The settings app has a live preview, style and theme pickers, options, and the timer (presets, any date
+  and time, pause, +5 min, cancel) with an alarm notification when it ends.
+
+Build: `cd android && ./gradlew testDebugUnitTest assembleRelease` (JDK 17+). The release APK is signed with
+the standard Android debug key so it installs directly; for Google Play, sign it with your own upload key.
+
+### iPhone: night clock, widgets and StandBy (`ios/`)
+iOS doesn't allow third-party live wallpapers, so the iPhone version is:
+
+- **A full-screen night clock** that runs the same web clock engine as the desktop app and the macOS screen
+  saver (all 11 styles, identical), keeps the screen on while it's open, and rotates for a nightstand.
+- **Widgets** (WidgetKit): Blocks (small, medium, large), Classic Flip and Minimal for the Home Screen and
+  StandBy, and a **Timer** that counts down live on the Home Screen, the Lock Screen (rectangular, circular,
+  inline) and in StandBy. Widgets are redrawn once a minute, so they have no seconds or animation.
+- The same settings and timer as the other versions, with a notification when the timer ends. Settings are
+  shared with the widgets through an App Group.
+
+Build: `npm ci && npm run build:saver-web`, then build the `ClockScreenSaver` scheme in Xcode 16 or later. For a
+real iPhone, set your team on both targets; the App Group `group.com.clockscreensaver` may need renaming to
+one your team can register.
 
 ## Development
 
@@ -187,7 +229,21 @@ Verified on Windows (GitHub Actions `windows-latest`, Windows Server 2025, x64),
 - The release's x64 and arm64 installers and the portable `.exe` are the exact files built and
   tested by that run.
 
+Verified for phones:
+
+- **Android** (emulator, Android 16, 1080×2400): installed the APK, set it through Android's own live-wallpaper
+  picker on the Home and Lock Screen, and checked every style as the real home-screen wallpaper, light themes
+  (dark launcher text), the timer on the wallpaper, and no crashes or ANRs. Unit tests (word grid for every
+  minute, digits, timer rules, themes) run on every change in CI with the release APK build.
+- **iPhone** (simulator, iOS 26.1, iPhone 17): the app, the full-screen clock in all 11 styles and with a timer,
+  the widget faces as drawn in the app, and that iOS registers the widget extension. CI builds the app and
+  widgets on every change.
+
 Not verified here — please check before release:
+
+- **Android on a real phone**: battery use over a day and launcher-specific behaviour (Samsung, Xiaomi…).
+- **iPhone on a real device**: widgets placed on the Home Screen, Lock Screen and in StandBy, and the App Group
+  sharing settings with them (the simulator build is ad-hoc signed without it, so its widgets use defaults).
 
 - **Windows on ARM**: the arm64 installer is built but has not been run.
 - **Windows on a real PC**: the CI machine has one display, no user at the keyboard and no
@@ -200,6 +256,10 @@ Not verified here — please check before release:
 - Tray menu items are not covered by automated tests.
 
 ## Known limitations
+
+- iPhone: no live wallpaper (iOS doesn't allow it), widgets update once a minute, and there's no download;
+  you build it in Xcode yourself or it would need the App Store.
+- Android: the APK isn't on Google Play, and launchers place their icons over the bottom of the wallpaper.
 
 - Windows `/p` preview inside the Control Panel dialog is not rendered.
 - Windows paths containing spaces in `SCRNSAVE.EXE` usually work on current Windows, but some
