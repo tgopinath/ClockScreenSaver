@@ -199,6 +199,7 @@ describe('ChronoScreen desktop app', () => {
 
     await win.getByRole('button', { name: 'Pause', exact: true }).click();
     assert.ok(await waitFor(async () => (await timerNow()).pausedRemainingMs !== null && (await timerNow()).endsAt === null), 'paused');
+    await win.locator('.timer-live.phase-paused').waitFor({ timeout: 5000 });
     const frozen = await shown();
     await new Promise((r) => setTimeout(r, 1500));
     assert.equal(await shown(), frozen, 'paused countdown does not move');
