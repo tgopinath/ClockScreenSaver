@@ -1,3 +1,4 @@
+import type { WeatherNow, WeatherPlace } from './extras';
 import type { ClockStyleId, DeepPartial, Settings } from './settings';
 
 /** Channel names, kept in one place so main and preload cannot drift apart. */
@@ -22,9 +23,11 @@ export const IPC = {
   nativeInstall: 'native:install',
   nativeUninstall: 'native:uninstall',
   openSystemSettings: 'native:open-system-settings',
+  weatherSearch: 'weather:search',
+  weatherRefresh: 'weather:refresh',
 } as const;
 
-export type PageId = 'home' | 'styles' | 'themes' | 'world' | 'timer' | 'customize' | 'screensaver' | 'about';
+export type PageId = 'home' | 'styles' | 'themes' | 'world' | 'timer' | 'alarm' | 'night' | 'widgets' | 'customize' | 'screensaver' | 'about';
 
 export interface ScreensaverStatus {
   enabled: boolean;
@@ -102,4 +105,8 @@ export interface ChronoApi {
   installNative(): Promise<NativeIntegrationStatus>;
   uninstallNative(): Promise<NativeIntegrationStatus>;
   openSystemScreensaverSettings(): Promise<void>;
+  /** Place search for the weather widget (Open-Meteo; needs the network). */
+  searchWeatherPlaces(query: string): Promise<WeatherPlace[]>;
+  /** Fetch the weather now; null when it fails or no place is set. */
+  refreshWeather(): Promise<WeatherNow | null>;
 }

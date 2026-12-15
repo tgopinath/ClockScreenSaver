@@ -82,6 +82,66 @@ struct ClockSettings: Codable, Equatable {
   var timerTotal: Double = 0
   var timerFinishedAt: Double = 0
   var timerLabel = ""
+  // Night mode (same rules as src/shared/extras.ts): 0 off, 1 scheduled, 2 always.
+  var nightMode = 0
+  var nightFrom = 22 * 60
+  var nightTo = 7 * 60
+  var nightBrightness = 0.4
+  var nightRed = true
+  var pixelShift = true
+  var calendarWidget = false
+  // Stopwatch and focus timer, as timestamps (seconds since 1970; 0 = none).
+  var swStartedAt: Double = 0
+  var swAccumulated: Double = 0
+  var focusStartedAt: Double = 0
+  var focusPausedElapsed: Double = -1
+  var focusMinutes = 25
+  var breakMinutes = 5
+  var longBreakMinutes = 15
+  var focusRounds = 4
+  // Sound and alarm.
+  var ambient = "off"
+  var ambientVolume = 0.5
+  var alarmEnabled = false
+  var alarmTime = 7 * 60
+  var alarmLabel = ""
+
+  init() {}
+
+  /// Older saved settings lack the newer keys; each missing key keeps its default.
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    func v<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? d }
+    let d = ClockSettings()
+    style = v(.style, d.style); themes = v(.themes, d.themes); hour12 = v(.hour12, d.hour12)
+    seconds = v(.seconds, d.seconds); date = v(.date, d.date); timerOnClock = v(.timerOnClock, d.timerOnClock)
+    notify = v(.notify, d.notify); timerEndsAt = v(.timerEndsAt, d.timerEndsAt)
+    timerPausedRemaining = v(.timerPausedRemaining, d.timerPausedRemaining); timerTotal = v(.timerTotal, d.timerTotal)
+    timerFinishedAt = v(.timerFinishedAt, d.timerFinishedAt); timerLabel = v(.timerLabel, d.timerLabel)
+    nightMode = v(.nightMode, d.nightMode); nightFrom = v(.nightFrom, d.nightFrom); nightTo = v(.nightTo, d.nightTo)
+    nightBrightness = v(.nightBrightness, d.nightBrightness); nightRed = v(.nightRed, d.nightRed)
+    pixelShift = v(.pixelShift, d.pixelShift); calendarWidget = v(.calendarWidget, d.calendarWidget)
+    swStartedAt = v(.swStartedAt, d.swStartedAt); swAccumulated = v(.swAccumulated, d.swAccumulated)
+    focusStartedAt = v(.focusStartedAt, d.focusStartedAt); focusPausedElapsed = v(.focusPausedElapsed, d.focusPausedElapsed)
+    focusMinutes = v(.focusMinutes, d.focusMinutes); breakMinutes = v(.breakMinutes, d.breakMinutes)
+    longBreakMinutes = v(.longBreakMinutes, d.longBreakMinutes); focusRounds = v(.focusRounds, d.focusRounds)
+    ambient = v(.ambient, d.ambient); ambientVolume = v(.ambientVolume, d.ambientVolume)
+    alarmEnabled = v(.alarmEnabled, d.alarmEnabled); alarmTime = v(.alarmTime, d.alarmTime); alarmLabel = v(.alarmLabel, d.alarmLabel)
+  }
+
+  var stopwatchElapsed: Double { swAccumulated + (swStartedAt > 0 ? max(0, Date().timeIntervalSince1970 - swStartedAt) : 0) }
+  var focusActive: Bool { focusStartedAt > 0 || focusPausedElapsed >= 0 }
+
+  /// Phase boundaries (seconds into a session) of one set: focus, break … focus, long break.
+  var focusPlan: [(name: String, secs: Double)] {
+    var out: [(String, Double)] = []
+    for r in 1...max(1, focusRounds) {
+      out.append(("Focus", Double(focusMinutes * 60)))
+      if r < focusRounds { out.append(("Break", Double(breakMinutes * 60))) }
+    }
+    out.append(("Long break", Double(longBreakMinutes * 60)))
+    return out
+  }
 
   func theme(for style: String) -> ClockTheme { ClockTheme.get(themes[style] ?? ClockStyle.get(style).defaultTheme) }
   var theme: ClockTheme { theme(for: style) }
@@ -121,6 +181,15 @@ struct ClockSettings: Codable, Equatable {
       "clockStyle": style,
       "clock": ["hour12": hour12, "showSeconds": seconds, "showDate": date, "showWeekday": date],
       "appearance": ["styleThemes": styleThemes],
+      "night": ["mode": ["off", "schedule", "always"][min(2, max(0, nightMode))], "from": nightFrom, "to": nightTo, "brightness": nightBrightness, "redTint": nightRed],
+      "burnIn": ["pixelShift": pixelShift],
+      "widgets": ["calendar": calendarWidget],
+      "stopwatch": ["startedAt": swStartedAt > 0 ? (swStartedAt * 1000) as Any : NSNull(), "accumulatedMs": swAccumulated * 1000 as Double],
+      "focus": [
+        "startedAt": focusStartedAt > 0 ? (focusStartedAt * 1000) as Any : NSNull(),
+        "pausedElapsedMs": focusPausedElapsed >= 0 ? (focusPausedElapsed * 1000) as Any : NSNull(),
+        "focusMinutes": focusMinutes, "breakMinutes": breakMinutes, "longBreakMinutes": longBreakMinutes, "rounds": focusRounds,
+      ],
       "timer": [
         "endsAt": timerEndsAt > 0 ? timerEndsAt * 1000 : NSNull(),
         "pausedRemainingMs": timerPausedRemaining > 0 ? timerPausedRemaining * 1000 : NSNull(),

@@ -63,4 +63,43 @@ public final class Prefs {
         .putString("t.label", t.label == null ? "" : t.label)
         .apply();
   }
+
+  public int getInt(String key, int d) { return p.getInt(key, d); }
+  public void setInt(String key, int v) { p.edit().putInt(key, v).apply(); }
+  public long getLong(String key, long d) { return p.getLong(key, d); }
+  public void setLong(String key, long v) { p.edit().putLong(key, v).apply(); }
+  public String getString(String key, String d) { return p.getString(key, d); }
+  public void setString(String key, String v) { p.edit().putString(key, v).apply(); }
+
+  public int nightMode() { return p.getInt("night.mode", 0); }
+  public int nightFrom() { return p.getInt("night.from", 22 * 60); }
+  public int nightTo() { return p.getInt("night.to", 7 * 60); }
+  public int nightBrightness() { return p.getInt("night.brightness", 40); }
+  public boolean nightRed() { return p.getBoolean("night.red", true); }
+  public boolean pixelShift() { return p.getBoolean("pixelShift", true); }
+
+  public ClockModel.Focus focus() {
+    ClockModel.Focus f = new ClockModel.Focus();
+    f.startedAt = p.getLong("f.started", 0);
+    f.pausedElapsed = p.getLong("f.paused", -1);
+    f.focusMin = p.getInt("f.focus", 25);
+    f.breakMin = p.getInt("f.break", 5);
+    f.longMin = p.getInt("f.long", 15);
+    f.rounds = p.getInt("f.rounds", 4);
+    return f;
+  }
+
+  public void saveFocus(ClockModel.Focus f) {
+    p.edit().putLong("f.started", f.startedAt).putLong("f.paused", f.pausedElapsed).putInt("f.focus", f.focusMin)
+        .putInt("f.break", f.breakMin).putInt("f.long", f.longMin).putInt("f.rounds", f.rounds).apply();
+  }
+
+  /** Stopwatch: start time (0 = stopped) and time counted before it. */
+  public long swStarted() { return p.getLong("sw.started", 0); }
+  public long swAccumulated() { return p.getLong("sw.acc", 0); }
+  public long swElapsed(long now) { return swAccumulated() + (swStarted() > 0 ? Math.max(0, now - swStarted()) : 0); }
+  public void saveStopwatch(long started, long acc) { p.edit().putLong("sw.started", started).putLong("sw.acc", acc).apply(); }
+
+  public boolean alarmOn() { return p.getBoolean("alarm.on", false); }
+  public int alarmTime() { return p.getInt("alarm.time", 7 * 60); }
 }

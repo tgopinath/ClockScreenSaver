@@ -3,8 +3,10 @@
 *Called ChronoScreen before version 1.1. Settings from ChronoScreen are carried over on first launch, and installing the macOS screen saver removes the old ChronoScreen.saver.*
 
 Full-screen clock screensavers for **macOS** and **Windows**, a **live wallpaper for Android**, and a
-night-clock app with widgets for **iPhone**: 11 clock styles, 16 themes, a world clock, a countdown timer and
-deep customization. Runs entirely offline — no account, no network.
+night-clock app with widgets for **iPhone**: 11 clock styles, 16 themes, a world clock, a countdown timer, a
+stopwatch, a focus (Pomodoro) timer, an alarm, night mode, burn-in protection, calming sounds and deep
+customization. Runs entirely offline — no account, no network. The one exception is the weather widget, which is
+off unless you turn it on (desktop only, see Widgets below). No ads.
 
 ## Download
 
@@ -41,9 +43,17 @@ ad-hoc seal, a downloaded Apple-silicon build reports "Clock Screen Saver is dam
 | Customization | 12/24 h, seconds, date, weekday, time zone, font family/size/weight/letter spacing, background/text/accent/secondary colours, gradient, background opacity (transparency), 9-point position, alignment, animation speed, reduce motion |
 | World clock | Add cities (curated list + every IANA zone on the system), search, reorder (drag or arrows), remove, compare zones with a time slider; DST handled by the OS zone database via `Intl` |
 | Timer | Count down a duration (days, hours, minutes, with presets) or to a chosen date and time; optional label; pause, resume, +1/+5 min, cancel. The countdown shows on every clock style (dashboard, screensaver and the macOS plug-in), the Home page and the tray; a system notification when it ends, and "Time's up" on the clock for 10 minutes. Up to a year ahead; survives restarts and sleep |
+| Stopwatch | Start, stop, continue, laps, reset. Shows on the clock and screensaver while it runs; keeps counting with the window closed |
+| Focus timer | Pomodoro-style sessions: focus blocks (25 min by default), short breaks, a long break after a set of rounds, all adjustable. Pause, skip, end; a notification at each change; shown on the clock and in the tray |
+| Alarm | A daily alarm with chosen days, label, three tones made with Web Audio (Beeps, Chimes, Gentle rise), volume and snooze. It rings for up to 10 minutes with a notification (Snooze and Stop buttons on macOS) and shows on the clock; snooze or stop from the dashboard, the tray or the notification. The app has to be running and the computer awake |
+| Night mode | Off, always, or on a schedule (e.g. 22:00–07:00, across midnight): dims the clock to a chosen brightness and can show it in red only. Applies to the screensaver, the macOS plug-in, the floating clock and the iPhone and Android clocks |
+| Burn-in protection | Pixel shift: the whole clock moves a little every minute and drifts slowly between spots (on by default) |
+| Sounds | White, pink and brown noise, rain, waves and fan, generated as they play (Web Audio on the desktop, `AVAudioEngine` on iPhone, `AudioTrack` on Android): no sound files, nothing downloaded. Volume and a sleep timer (15 min – 2 h) |
+| Widgets | A month calendar beside the clock. **Weather** (optional, off by default): from [Open-Meteo](https://open-meteo.com), free and keyless. When on, the place you pick is looked up and its weather fetched every 30 minutes by the app; the clock and the macOS plug-in only show the saved reading. It is the only feature that uses the network |
+| Floating clock | Desktop: a small clock window that stays on top of other apps; drag it anywhere, resize it, close it from its own button or the tray. Android: the same over other apps (needs "Display over other apps") |
 | Screensaver | Idle activation after 1/2/5/10/15/30 min, exit on key/click/scroll/mouse movement (adjustable threshold), all displays or selected displays (others blacked out or left alone), preview, pause (30 min / 1 h / 4 h / until resumed), open at login |
 | Native OS integration | macOS: a real `ScreenSaver.framework` plug-in (`Clock Screen Saver.saver`). Windows: `.scr` registration with `/s` `/c` `/p` argument handling |
-| Tray / menu bar | Timer status and Cancel/Set Timer, Open, Start Screensaver Now, Pause/Resume, Clock Style, Settings, Quit |
+| Tray / menu bar | Alarm Snooze/Stop while it rings, timer status and Cancel/Set Timer, focus status and Start/Pause/End, Sound, Floating Clock, Open, Start Screensaver Now, Pause/Resume, Clock Style, Settings, Quit |
 
 ## How the screensaver works
 
@@ -98,6 +108,15 @@ choice, 12/24 h, seconds, date, and the timer. It works on the Home Screen and t
 - On phones the compact clocks sit in the upper part of the screen, clear of the app icons (a setting).
 - The settings app has a live preview, style and theme pickers, options, and the timer (presets, any date
   and time, pause, +5 min, cancel) with an alarm notification when it ends.
+- Stopwatch and focus timer (shown on the wallpaper, with a notification at each focus phase), a daily alarm
+  that rings with your alarm sound until you snooze or stop it, night mode (scheduled, dim, red only), pixel
+  shift, and the six calming sounds (played by a foreground service with a Stop button and a sleep timer).
+- **Night clock while charging**: the app is also an Android screen saver (`DreamService`). Pick it in
+  *Settings › Display › Screen saver* and choose *While charging* or *While docked*, and the full-screen clock
+  starts by itself. (Some makers, e.g. Samsung, hide this setting.)
+- **Floating clock** over other apps, draggable, after you allow *Display over other apps*.
+- **Home-screen widget**: the time and date in your style's theme (it uses Android's own `TextClock`, so it
+  never wakes the phone).
 
 Build: `cd android && ./gradlew testDebugUnitTest assembleRelease` (JDK 17+). The release APK is signed with
 the standard Android debug key so it installs directly; for Google Play, sign it with your own upload key.
@@ -112,6 +131,10 @@ iOS doesn't allow third-party live wallpapers, so the iPhone version is:
   inline) and in StandBy. Widgets are redrawn once a minute, so they have no seconds or animation.
 - The same settings and timer as the other versions, with a notification when the timer ends. Settings are
   shared with the widgets through an App Group.
+- Stopwatch, focus timer (notifications at each phase, even with the app closed), night mode, pixel shift and
+  the calendar widget, all drawn by the shared web clock, plus the calming sounds (while the app is open).
+- A daily alarm, delivered as a time-sensitive notification with sound. iOS only lets Apple's Clock app ring
+  like a real alarm through silent mode, so this one is a notification.
 
 Build: `npm ci && npm run build:saver-web`, then build the `ClockScreenSaver` scheme in Xcode 16 or later. For a
 real iPhone, set your team on both targets; the App Group `group.com.clockscreensaver` may need renaming to
@@ -125,8 +148,8 @@ Requirements: Node.js 22+ (tested with 24), npm. macOS `.saver` builds need Xcod
 npm install
 node node_modules/electron/install.js   # only if npm blocked Electron's binary download
 npm run dev           # Vite + Electron with hot reload
-npm test              # 88 unit tests (Vitest)
-npm run test:e2e      # 15 end-to-end tests driving the real app with Playwright
+npm test              # 108 unit tests (Vitest)
+npm run test:e2e      # 20 end-to-end tests driving the real app with Playwright
 npm run test:mac-saver  # loads Clock Screen Saver.saver off-screen and snapshots it (macOS)
 ```
 
@@ -138,18 +161,22 @@ don't disturb whoever is using the machine. They use an isolated settings folder
 
 ```
 src/
-  shared/         settings model + validation, IPC contract, pure idle/display/.scr logic
+  shared/         settings model + validation, IPC contract, pure idle/display/.scr logic,
+                  timer.ts (countdown), extras.ts (stopwatch, focus, alarm, night, pixel shift, sounds, widgets)
   main/           Electron main process
     screensaver.ts  idle monitor, saver windows, exit detection
     settingsStore.ts atomic JSON settings file
+    extras.ts       alarm/focus/sound/weather scheduler, hidden sound window, floating clock window
     tray.ts, ipc.ts, index.ts
     platform/       macos.ts (.saver install, pmset) · windows.ts (.scr, registry)
   preload/        contextBridge API (window.chrono)
   renderer/
     clocks/       the 11 clock styles + registry
     components/   ClockStage (container-query sized), UI primitives
-    pages/        Home, Styles, Themes, World, Customize, Screensaver, About
-    lib/          time/Intl helpers, word clock, themes, city search
+    pages/        Home, Styles, Themes, World, Timer (countdown, stopwatch, focus), Alarm, Night & Sound,
+                  Widgets, Customize, Screensaver, About
+    lib/          time/Intl helpers, word clock, themes, city search, sound.ts (Web Audio noise and tones)
+    Background.tsx  the hidden sound window and the floating clock
     saverWeb.tsx  entry for the macOS .saver web bundle
 native/macos/     ClockScreenSaverView.swift, Info.plist, build + test scripts
 scripts/          esbuild main build, dev runner, icon generator, saver web build
@@ -200,13 +227,18 @@ that built them, but they are **not ready for unrestricted distribution**:
 
 Verified on this development machine (macOS 26.7.1, Apple silicon, two displays):
 
-- Unit (88): clock accuracy vs system time, 12/24 h, time zones incl. DST transitions and
+- Unit (108): stopwatch, focus phases (pause, skip, long breaks), alarm times (days, snooze, never twice),
+  night schedules across midnight, pixel shift, sound generation (levels, clean loops), weather staleness,
+  month grid, and the original 88: clock accuracy vs system time, 12/24 h, time zones incl. DST transitions and
   date-line day shifts, word clock (every minute of the day), all 16 themes (valid colours,
   readable contrast), per-style themes, settings validation/merging, settings persistence and
   corrupt-file recovery, idle activation logic for every timeout, exit detection, multi-monitor
   plans, Windows `.scr` arguments, macOS `pmset` parsing, city search, timer maths (formatting,
   pause/resume/extend, date-and-time targets, limits, saving and repair).
-- End-to-end (15, real Electron app, headless): every dashboard page, live time accuracy,
+- End-to-end (20, real Electron app, headless): the stopwatch (with a lap, shown on the screensaver), a focus
+  session (skip, pause, end), the alarm ringing (banner, sound window, screensaver badge, snooze, stop), night
+  mode (red and dimmed on the screensaver), pixel shift, a sound opening the hidden sound window, the calendar
+  widget and the floating clock window (opened, closed from its own button), and every dashboard page, live time accuracy,
   12/24 switch, per-style colours, theme switching, world clock add/reorder/remove, preview on
   every display + exit by key, exit by mouse (and jitter ignored), selected-display mode with
   and without blanking, pause/resume, saver-only stop permission, a duration timer (start,
@@ -242,6 +274,13 @@ Verified for phones:
 Not verified here — please check before release:
 
 - **Android on a real phone**: battery use over a day and launcher-specific behaviour (Samsung, Xiaomi…).
+- **The new features on phones**: built and unit-tested from the command line only (Android `assembleRelease`,
+  `testDebugUnitTest`, `lintDebug`; iPhone simulator build). Not yet run on a device or emulator: the alarm,
+  sounds, screen saver while charging, floating clock and home-screen widget on Android, and the sounds,
+  alarm and focus notifications on iPhone.
+- **Sounds and the alarm tone by ear**: generated and level-checked by tests, but not listened to on every OS.
+- **Weather**: the Open-Meteo requests were checked by hand; the widget refresh isn't covered by automated
+  tests (they stay offline).
 - **iPhone on a real device**: widgets placed on the Home Screen, Lock Screen and in StandBy, and the App Group
   sharing settings with them (the simulator build is ad-hoc signed without it, so its widgets use defaults).
 
@@ -260,6 +299,11 @@ Not verified here — please check before release:
 - iPhone: no live wallpaper (iOS doesn't allow it), widgets update once a minute, and there's no download;
   you build it in Xcode yourself or it would need the App Store.
 - Android: the APK isn't on Google Play, and launchers place their icons over the bottom of the wallpaper.
+- The desktop alarm can't wake a sleeping computer, and it only rings while Clock Screen Saver runs. An alarm
+  missed by less than 10 minutes (e.g. the computer just woke) still rings; one missed by more is skipped.
+- Weather and the floating clock are desktop (and, for the floating clock, Android) only. There is no "now
+  playing" widget: macOS and Windows don't let a regular app read what other apps play without private APIs
+  or native add-ons, and iOS doesn't allow it at all. No radio: streams would break the offline promise.
 
 - Windows `/p` preview inside the Control Panel dialog is not rendered.
 - Windows paths containing spaces in `SCRNSAVE.EXE` usually work on current Windows, but some

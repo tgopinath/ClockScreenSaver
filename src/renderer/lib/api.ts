@@ -107,6 +107,8 @@ function browserFallback(): ChronoApi {
       return this.getNativeStatus();
     },
     openSystemScreensaverSettings: async () => {},
+    searchWeatherPlaces: async () => [],
+    refreshWeather: async () => null,
   };
 }
 

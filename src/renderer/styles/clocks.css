@@ -414,10 +414,20 @@
 .is-preview .modern-aura { animation: none; }
 
 /* ---------------------------------------------------------------- timer countdown */
-.cs-timer {
+.cs-badges {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.4cqmin;
+  width: max-content;
+  max-width: 90%;
+}
+.cs-badges.at-bottom { bottom: 5cqmin; }
+.cs-badges.at-top { top: 5cqmin; }
+.cs-timer {
   display: inline-flex;
   align-items: center;
   gap: 1.2cqmin;
@@ -434,8 +444,6 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-text) 16%, transparent);
   backdrop-filter: blur(8px);
 }
-.cs-timer.at-bottom { bottom: 5cqmin; }
-.cs-timer.at-top { top: 5cqmin; }
 .cs-timer i { width: 1.1cqmin; height: 1.1cqmin; border-radius: 50%; background: var(--cs-accent); flex: none; }
 .cs-timer-time { font-variant-numeric: tabular-nums; }
 .cs-timer-label { opacity: 0.66; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
@@ -536,4 +544,46 @@
 }
 .is-preview .blocks-seconds i { transition: none; }
 /* Blocks fills the screen; keep the timer clear of the date and seconds strip. */
-.style-blocks .cs-timer { top: calc(3.2cqmin + env(safe-area-inset-top, 0px)); bottom: auto; }
+.style-blocks .cs-badges { top: calc(3.2cqmin + env(safe-area-inset-top, 0px)); bottom: auto; }
+
+/* ---------------------------------------------------------------- focus, stopwatch, alarm badges */
+.cs-focus.focus-break i,
+.cs-focus.focus-long-break i { background: var(--cs-muted); }
+.cs-focus.phase-paused .cs-timer-time,
+.cs-stopwatch.phase-paused .cs-timer-time { opacity: 0.6; }
+.cs-stopwatch i { border-radius: 2px; }
+
+/* ---------------------------------------------------------------- widgets */
+.cs-widgets {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqmin;
+  font-family: var(--cs-font);
+  color: var(--cs-text);
+  font-size: calc(1.9cqmin * var(--cs-scale));
+  letter-spacing: 0;
+}
+.cs-widgets.at-top-right { top: 4cqmin; right: 4cqmin; align-items: flex-end; }
+.cs-widgets.at-top-left { top: 4cqmin; left: 4cqmin; align-items: flex-start; }
+.cs-widgets.at-bottom-right { bottom: 4cqmin; right: 4cqmin; align-items: flex-end; flex-direction: column-reverse; }
+.cs-widgets.at-bottom-left { bottom: 4cqmin; left: 4cqmin; align-items: flex-start; flex-direction: column-reverse; }
+.cs-widget {
+  padding: 1.4cqmin 1.8cqmin;
+  border-radius: 1.6cqmin;
+  background: color-mix(in srgb, var(--cs-text) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cs-text) 12%, transparent);
+}
+.cs-dim { opacity: 0.6; }
+.cs-weather { display: flex; align-items: center; gap: 1.4cqmin; }
+.cs-weather-temp { font-size: 2.2em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.cs-weather-words { display: flex; flex-direction: column; gap: 0.2em; font-weight: 500; }
+.cs-month-title { font-weight: 600; margin-bottom: 0.6em; text-align: center; }
+.cs-month-grid { display: grid; grid-template-columns: repeat(7, 1.9em); gap: 0.2em 0.1em; text-align: center; font-variant-numeric: tabular-nums; }
+.cs-month-grid b { font-weight: 600; opacity: 0.5; font-size: 0.85em; }
+.cs-month-grid span.today { background: var(--cs-accent); color: var(--cs-bg); border-radius: 99px; font-weight: 700; }
+
+/* ---------------------------------------------------------------- night mode */
+/* Multiplying by pure red keeps only the red channel: white text turns red, black stays black. */
+.cs-night-red { position: absolute; inset: 0; background: #ff0000; mix-blend-mode: multiply; pointer-events: none; }
+.cs-night-dim { position: absolute; inset: 0; background: #000; pointer-events: none; transition: opacity 2s ease; }

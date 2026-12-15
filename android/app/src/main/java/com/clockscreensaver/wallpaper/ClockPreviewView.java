@@ -13,6 +13,8 @@ public class ClockPreviewView extends View {
   private float aspect = 1.6f; // height / width
   /** Small previews tick once a second (even Matrix) to keep the settings screen light. */
   private boolean thumbnail;
+  /** Fill the whole view (the screen saver) instead of keeping an aspect ratio. */
+  private boolean fill;
   private final Runnable tick = new Runnable() {
     @Override
     public void run() {
@@ -38,6 +40,11 @@ public class ClockPreviewView extends View {
     invalidate();
   }
 
+  public void setFill(boolean f) {
+    fill = f;
+    requestLayout();
+  }
+
   public void setThumbnail(boolean t) {
     thumbnail = t;
   }
@@ -50,6 +57,10 @@ public class ClockPreviewView extends View {
   @Override
   protected void onMeasure(int wSpec, int hSpec) {
     int w = MeasureSpec.getSize(wSpec);
+    if (fill) {
+      setMeasuredDimension(w, MeasureSpec.getSize(hSpec));
+      return;
+    }
     setMeasuredDimension(w, Math.round(w * aspect));
   }
 

@@ -123,4 +123,80 @@ public final class ClockModel {
     if (ms > MAX_TIMER_MS) return "Timers can be up to one year.";
     return null;
   }
+
+  // ------------------------------------------------------------------ stopwatch, focus, night, pixel shift (same rules as src/shared/extras.ts)
+
+  /** "1:05", "12:03", "1:02:03". */
+  public static String formatStopwatch(long ms) {
+    long t = Math.max(0, ms / 1000);
+    long h = t / 3600, m = (t % 3600) / 60, s = t % 60;
+    if (h > 0) return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
+    return String.format(Locale.US, "%d:%02d", m, s);
+  }
+
+  public static final class Focus {
+    public long startedAt; // 0 = not running
+    public long pausedElapsed = -1; // -1 = not paused
+    public int focusMin = 25, breakMin = 5, longMin = 15, rounds = 4;
+
+    public boolean active() {
+      return startedAt > 0 || pausedElapsed >= 0;
+    }
+  }
+
+  public static final class FocusState {
+    public String phase; // "Focus", "Break", "Long break"
+    public int round;
+    public long remaining;
+    public boolean running;
+  }
+
+  /** The focus session at `now`, or null when none is running or paused. */
+  public static FocusState focusState(Focus f, long now) {
+    if (!f.active()) return null;
+    long elapsed = f.pausedElapsed >= 0 ? f.pausedElapsed : Math.max(0, now - f.startedAt);
+    int rounds = Math.max(1, f.rounds);
+    long set = 0;
+    for (int r = 1; r <= rounds; r++) set += f.focusMin * MINUTE + (r < rounds ? f.breakMin * MINUTE : 0);
+    set += f.longMin * MINUTE;
+    long t = elapsed % set;
+    for (int r = 1; r <= rounds; r++) {
+      long[] lens = r < rounds ? new long[] {f.focusMin * MINUTE, f.breakMin * MINUTE} : new long[] {f.focusMin * MINUTE, f.longMin * MINUTE};
+      String[] names = {"Focus", r < rounds ? "Break" : "Long break"};
+      for (int i = 0; i < 2; i++) {
+        if (t < lens[i]) {
+          FocusState s = new FocusState();
+          s.phase = names[i];
+          s.round = r;
+          s.remaining = lens[i] - t;
+          s.running = f.pausedElapsed < 0;
+          return s;
+        }
+        t -= lens[i];
+      }
+    }
+    return null;
+  }
+
+  /** Night look: mode 0 off, 1 scheduled (window may cross midnight), 2 always. */
+  public static boolean nightActive(int mode, int from, int to, int minuteOfDay) {
+    if (mode == 2) return true;
+    if (mode != 1 || from == to) return false;
+    return from < to ? minuteOfDay >= from && minuteOfDay < to : minuteOfDay >= from || minuteOfDay < to;
+  }
+
+  private static final float[][] SHIFT = {{0, 0}, {1, -0.5f}, {0.5f, 1}, {-1, 0.5f}, {-0.5f, -1}, {1, 1}, {-1, -1}, {0.5f, -1}, {-1, 1}};
+
+  /** Burn-in protection: a step around nine spots, one a minute; x and y in -1..1. */
+  public static float[] pixelShift(long now) {
+    return SHIFT[(int) ((now / MINUTE) % SHIFT.length)];
+  }
+
+  /** The next time a daily alarm at `minutes` after midnight rings, strictly after `after`. */
+  public static long nextAlarm(int minutes, long after, java.time.ZoneId zone) {
+    java.time.ZonedDateTime base = java.time.Instant.ofEpochMilli(after).atZone(zone);
+    java.time.ZonedDateTime at = base.toLocalDate().atTime(minutes / 60, minutes % 60).atZone(zone);
+    if (!at.toInstant().isAfter(base.toInstant())) at = base.toLocalDate().plusDays(1).atTime(minutes / 60, minutes % 60).atZone(zone);
+    return at.toInstant().toEpochMilli();
+  }
 }

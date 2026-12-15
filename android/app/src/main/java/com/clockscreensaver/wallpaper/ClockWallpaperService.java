@@ -34,6 +34,15 @@ public class ClockWallpaperService extends WallpaperService {
     c.timerOnClock = prefs.timerOnClock();
     c.timer = prefs.timer();
     c.nearTop = prefs.nearTop();
+    c.nightMode = prefs.nightMode();
+    c.nightFrom = prefs.nightFrom();
+    c.nightTo = prefs.nightTo();
+    c.nightBrightness = prefs.nightBrightness();
+    c.nightRed = prefs.nightRed();
+    c.pixelShift = prefs.pixelShift();
+    c.focus = prefs.focus();
+    c.swStarted = prefs.swStarted();
+    c.swAccumulated = prefs.swAccumulated();
     return c;
   }
 
@@ -71,8 +80,10 @@ public class ClockWallpaperService extends WallpaperService {
     /** Tells the launcher and status bar our colours, so text stays readable on light themes. */
     @Override
     public WallpaperColors onComputeColors() {
-      if (android.os.Build.VERSION.SDK_INT < 29) return super.onComputeColors();
+      if (android.os.Build.VERSION.SDK_INT < 27) return super.onComputeColors();
       Themes.Theme t = cfg != null ? cfg.theme : Themes.ALL[0];
+      // The constructor with hints is public from Android 12; before that, colours only.
+      if (android.os.Build.VERSION.SDK_INT < 31) return new WallpaperColors(Color.valueOf(t.bg), Color.valueOf(t.accent), Color.valueOf(t.text));
       int hints = ClockRenderer.isLight(t) ? WallpaperColors.HINT_SUPPORTS_DARK_TEXT | WallpaperColors.HINT_SUPPORTS_DARK_THEME : 0;
       return new WallpaperColors(Color.valueOf(t.bg), Color.valueOf(t.accent), Color.valueOf(t.text), hints);
     }
@@ -81,7 +92,7 @@ public class ClockWallpaperService extends WallpaperService {
     public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
       String before = cfg.theme.id;
       cfg = withInsets(config(prefs));
-      if (!before.equals(cfg.theme.id)) notifyColorsChanged();
+      if (!before.equals(cfg.theme.id) && android.os.Build.VERSION.SDK_INT >= 27) notifyColorsChanged();
       if (visible) {
         handler.removeCallbacks(tick);
         handler.post(tick);

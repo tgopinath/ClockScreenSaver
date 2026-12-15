@@ -30,6 +30,8 @@ const api: ChronoApi = {
   installNative: () => ipcRenderer.invoke(IPC.nativeInstall),
   uninstallNative: () => ipcRenderer.invoke(IPC.nativeUninstall),
   openSystemScreensaverSettings: () => ipcRenderer.invoke(IPC.openSystemSettings),
+  searchWeatherPlaces: (q) => ipcRenderer.invoke(IPC.weatherSearch, q),
+  refreshWeather: () => ipcRenderer.invoke(IPC.weatherRefresh),
 };
 
 contextBridge.exposeInMainWorld('chrono', api);

@@ -85,6 +85,12 @@ struct HomeView: View {
 
         timerSection
 
+        stopwatchFocusSection
+
+        nightSection
+
+        soundAlarmSection
+
         section("Widgets") {
           VStack(alignment: .leading, spacing: 12) {
             Text("Add them from the Home Screen or Lock Screen: touch and hold, tap Edit, then Add Widget and pick Clock Screen Saver. Small widgets also appear in StandBy when your iPhone charges on its side.")
@@ -171,6 +177,113 @@ struct HomeView: View {
       }
       .padding(16).background(card, in: RoundedRectangle(cornerRadius: 16))
     }
+  }
+
+  private var stopwatchFocusSection: some View {
+    section("Stopwatch and focus") {
+      VStack(alignment: .leading, spacing: 12) {
+        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+          let e = store.s.stopwatchElapsed
+          Text(String(format: "%d:%02d.%d", Int(e) / 60, Int(e) % 60, Int(e * 10) % 10))
+            .font(.system(size: 34, weight: .semibold)).monospacedDigit()
+            .foregroundStyle(e > 0 ? .primary : .secondary)
+            .accessibilityIdentifier("stopwatch")
+        }
+        HStack {
+          Button(store.s.swStartedAt > 0 ? "Stop" : (store.s.swAccumulated > 0 ? "Continue" : "Start stopwatch")) { store.stopwatchToggle() }
+            .buttonStyle(.borderedProminent)
+          if store.s.swStartedAt == 0, store.s.swAccumulated > 0 { Button("Reset") { store.stopwatchReset() }.buttonStyle(.bordered) }
+        }
+        Divider()
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+          if let (name, round, left) = store.focusNow() {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("\(name) · round \(round) of \(store.s.focusRounds)\(store.s.focusPausedElapsed >= 0 ? " · paused" : "")")
+                .font(.footnote).foregroundStyle(.secondary)
+              Text(formatRemaining(left)).font(.system(size: 34, weight: .semibold)).monospacedDigit()
+            }
+          } else {
+            Text("Focus \(store.s.focusMinutes) min, breaks \(store.s.breakMinutes) min, a \(store.s.longBreakMinutes) min break after \(store.s.focusRounds) rounds")
+              .font(.footnote).foregroundStyle(.secondary)
+          }
+        }
+        HStack {
+          if store.s.focusActive {
+            Button(store.s.focusPausedElapsed >= 0 ? "Resume" : "Pause") { store.focusPauseResume() }.buttonStyle(.bordered)
+            Button("End", role: .destructive) { store.focusStop() }.buttonStyle(.bordered)
+          } else {
+            Button("Start focus") { store.focusStart() }.buttonStyle(.borderedProminent)
+          }
+        }
+        Stepper("Focus \(store.s.focusMinutes) min", value: $store.s.focusMinutes, in: 5...90, step: 5)
+        Stepper("Break \(store.s.breakMinutes) min", value: $store.s.breakMinutes, in: 1...30)
+        Stepper("Long break \(store.s.longBreakMinutes) min", value: $store.s.longBreakMinutes, in: 5...60, step: 5)
+        Stepper("\(store.s.focusRounds) rounds", value: $store.s.focusRounds, in: 1...8)
+      }
+      .padding(16).background(card, in: RoundedRectangle(cornerRadius: 16))
+    }
+  }
+
+  private var nightSection: some View {
+    section("Night") {
+      VStack(alignment: .leading, spacing: 12) {
+        Picker("Night mode", selection: $store.s.nightMode) {
+          Text("Off").tag(0)
+          Text("Scheduled").tag(1)
+          Text("Always").tag(2)
+        }
+        .pickerStyle(.segmented)
+        if store.s.nightMode == 1 {
+          DatePicker("From", selection: minutesBinding(\.nightFrom), displayedComponents: .hourAndMinute)
+          DatePicker("To", selection: minutesBinding(\.nightTo), displayedComponents: .hourAndMinute)
+        }
+        HStack {
+          Text("Brightness")
+          Slider(value: $store.s.nightBrightness, in: 0.1...1)
+          Text("\(Int(store.s.nightBrightness * 100))%").monospacedDigit().foregroundStyle(.secondary)
+        }
+        Toggle("Red only", isOn: $store.s.nightRed)
+        Divider()
+        Toggle("Pixel shift (burn-in protection)", isOn: $store.s.pixelShift)
+        Toggle("Calendar beside the clock", isOn: $store.s.calendarWidget)
+      }
+      .padding(16).background(card, in: RoundedRectangle(cornerRadius: 16))
+    }
+  }
+
+  private var soundAlarmSection: some View {
+    section("Sound and alarm") {
+      VStack(alignment: .leading, spacing: 12) {
+        Picker("Sound", selection: $store.s.ambient) {
+          ForEach([("off", "Off"), ("white", "White noise"), ("pink", "Pink noise"), ("brown", "Brown noise"), ("rain", "Rain"), ("waves", "Waves"), ("fan", "Fan")], id: \.0) { id, name in
+            Text(name).tag(id)
+          }
+        }
+        HStack {
+          Text("Volume")
+          Slider(value: $store.s.ambientVolume, in: 0.05...1)
+        }
+        Text("Made on your iPhone as it plays, no sound files. It plays while this app is open.")
+          .font(.footnote).foregroundStyle(.secondary)
+        Divider()
+        Toggle("Daily alarm", isOn: $store.s.alarmEnabled)
+        DatePicker("Time", selection: minutesBinding(\.alarmTime), displayedComponents: .hourAndMinute)
+        TextField("Label (optional)", text: $store.s.alarmLabel).textFieldStyle(.roundedBorder)
+        Text("Arrives as a notification with sound, even when the app is closed. Only Apple's Clock app can ring through silent mode.")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
+      .padding(16).background(card, in: RoundedRectangle(cornerRadius: 16))
+    }
+  }
+
+  /// A Date binding for a "minutes after midnight" setting.
+  private func minutesBinding(_ key: WritableKeyPath<ClockSettings, Int>) -> Binding<Date> {
+    Binding(
+      get: { Calendar.current.date(bySettingHour: store.s[keyPath: key] / 60, minute: store.s[keyPath: key] % 60, second: 0, of: .now) ?? .now },
+      set: { d in
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        store.s[keyPath: key] = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+      })
   }
 
   private func phaseText(_ p: ClockSettings.Phase, _ now: Date) -> String {

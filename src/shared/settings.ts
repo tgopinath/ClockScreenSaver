@@ -3,6 +3,24 @@
  * Everything persisted to disk goes through `normalizeSettings`, so a corrupt,
  * partial or older settings file always becomes a valid Settings object.
  */
+import {
+  normalizeAlarm,
+  normalizeAmbient,
+  normalizeBurnIn,
+  normalizeFloat,
+  normalizeFocus,
+  normalizeNight,
+  normalizeStopwatch,
+  normalizeWidgets,
+  type AlarmSettings,
+  type AmbientSettings,
+  type BurnInSettings,
+  type FloatSettings,
+  type FocusSettings,
+  type NightSettings,
+  type StopwatchSettings,
+  type WidgetSettings,
+} from './extras';
 import { defaultTimer, normalizeTimer, type TimerSettings } from './timer';
 
 export const CLOCK_STYLE_IDS = [
@@ -152,6 +170,14 @@ export interface Settings {
   screensaver: ScreensaverSettings;
   worldClock: WorldClockSettings;
   timer: TimerSettings;
+  stopwatch: StopwatchSettings;
+  focus: FocusSettings;
+  alarm: AlarmSettings;
+  night: NightSettings;
+  burnIn: BurnInSettings;
+  ambient: AmbientSettings;
+  widgets: WidgetSettings;
+  floating: FloatSettings;
   ui: UiSettings;
 }
 
@@ -239,6 +265,14 @@ export function defaultSettings(): Settings {
     },
     worldClock: { cities: DEFAULT_CITIES.map((c) => ({ ...c })) },
     timer: defaultTimer(),
+    stopwatch: normalizeStopwatch(undefined),
+    focus: normalizeFocus(undefined),
+    alarm: normalizeAlarm(undefined),
+    night: normalizeNight(undefined),
+    burnIn: normalizeBurnIn(undefined),
+    ambient: normalizeAmbient(undefined),
+    widgets: normalizeWidgets(undefined),
+    floating: normalizeFloat(undefined),
     ui: { colorScheme: 'system' },
   };
 }
@@ -366,6 +400,14 @@ export function normalizeSettings(input: unknown): Settings {
     },
     worldClock: { cities: normalizeCities(wc.cities, d.worldClock.cities) },
     timer: normalizeTimer(s.timer),
+    stopwatch: normalizeStopwatch(s.stopwatch),
+    focus: normalizeFocus(s.focus),
+    alarm: normalizeAlarm(s.alarm),
+    night: normalizeNight(s.night),
+    burnIn: normalizeBurnIn(s.burnIn),
+    ambient: normalizeAmbient(s.ambient),
+    widgets: normalizeWidgets(s.widgets),
+    floating: normalizeFloat(s.floating),
     ui: { colorScheme: oneOf(ui.colorScheme, ['system', 'light', 'dark'] as const, d.ui.colorScheme) },
   };
 }

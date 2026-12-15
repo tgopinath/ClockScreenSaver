@@ -1,8 +1,12 @@
-import { Clock3, Globe2, Home, Info, MonitorPlay, Palette, Play, SlidersHorizontal, Sparkles, Timer, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Clock3, Globe2, Home, Info, LayoutGrid, MonitorPlay, Moon, Palette, Play, SlidersHorizontal, Sparkles, Timer, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PageId } from '../shared/ipc';
 import { useSettings, useStatus } from './hooks/useSettings';
-import { api } from './lib/api';
+import { AudioHost } from './Background';
+import { api, inDesktopApp } from './lib/api';
+import { AlarmControls, AlarmPage } from './pages/AlarmPage';
+import { NightPage } from './pages/NightPage';
+import { WidgetsPage } from './pages/WidgetsPage';
 import { AboutPage } from './pages/AboutPage';
 import { CustomizePage } from './pages/CustomizePage';
 import { HomePage } from './pages/HomePage';
@@ -18,6 +22,9 @@ const NAV: { id: PageId; label: string; icon: LucideIcon }[] = [
   { id: 'themes', label: 'Themes', icon: Palette },
   { id: 'world', label: 'World Clock', icon: Globe2 },
   { id: 'timer', label: 'Timer', icon: Timer },
+  { id: 'alarm', label: 'Alarm', icon: AlarmClock },
+  { id: 'night', label: 'Night & Sound', icon: Moon },
+  { id: 'widgets', label: 'Widgets', icon: LayoutGrid },
   { id: 'customize', label: 'Customization', icon: SlidersHorizontal },
   { id: 'screensaver', label: 'Screensaver', icon: MonitorPlay },
   { id: 'about', label: 'About', icon: Info },
@@ -97,15 +104,21 @@ export function Dashboard() {
         </div>
       </aside>
       <main className="content" key={page}>
+        {page !== 'alarm' && <AlarmControls />}
         {page === 'home' && <HomePage go={setPage} status={status} />}
         {page === 'styles' && <StylesPage />}
         {page === 'themes' && <ThemesPage />}
         {page === 'world' && <WorldPage go={setPage} />}
         {page === 'timer' && <TimerPage />}
+        {page === 'alarm' && <AlarmPage />}
+        {page === 'night' && <NightPage />}
+        {page === 'widgets' && <WidgetsPage />}
         {page === 'customize' && <CustomizePage />}
         {page === 'screensaver' && <ScreensaverPage status={status} />}
         {page === 'about' && <AboutPage />}
       </main>
+      {/* In the desktop app a hidden window plays sounds; in a plain browser the dashboard does. */}
+      {!inDesktopApp && <AudioHost />}
     </div>
   );
 }

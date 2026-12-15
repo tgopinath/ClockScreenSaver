@@ -8,6 +8,7 @@ import { assetPath, headlessTest, isDev, preloadPath, rendererUrl } from './path
 import { createNativeIntegration } from './platform';
 import { ScreensaverController } from './screensaver';
 import { SettingsStore } from './settingsStore';
+import { AudioWindow, ExtrasWatcher, FloatingClock } from './extras';
 import { TimerWatcher } from './timer';
 
 app.setName('Clock Screen Saver');
@@ -144,9 +145,13 @@ function runAsApp() {
     const saver = new ScreensaverController(store, native);
     saverRef = saver;
 
-    registerIpc(store, saver, native);
+    const extras = new ExtrasWatcher(store, (p) => openDashboard(p));
+    registerIpc(store, saver, native, extras);
     saver.start();
     new TimerWatcher(store, () => openDashboard('timer')).start();
+    extras.start();
+    new AudioWindow(store).start();
+    new FloatingClock(store).start();
     applyLoginItem(store.get());
     buildAppMenu(openDashboard, () => saver.activate('preview'), quit);
 

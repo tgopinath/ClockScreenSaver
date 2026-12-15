@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -35,6 +36,11 @@ public final class ClockRenderer {
     public int insetTop, insetBottom;
     public ClockModel.Timer timer = new ClockModel.Timer();
     public ZoneId zone = ZoneId.systemDefault();
+    /** Night look: 0 off, 1 scheduled, 2 always; brightness in percent. */
+    public int nightMode, nightFrom = 22 * 60, nightTo = 7 * 60, nightBrightness = 40;
+    public boolean nightRed = true, pixelShift = true;
+    public ClockModel.Focus focus = new ClockModel.Focus();
+    public long swStarted, swAccumulated;
   }
 
   /** True when the theme's background is light (for dark status-bar and launcher text). */
@@ -83,6 +89,11 @@ public final class ClockRenderer {
     now = ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), config.zone);
     d = ClockModel.digits(now.getHour(), now.getMinute(), now.getSecond(), config.hour12);
     background(c);
+    c.save();
+    if (config.pixelShift) {
+      float[] o = ClockModel.pixelShift(nowMillis);
+      c.translate(o[0] * u * 0.012f, o[1] * u * 0.012f);
+    }
     int fullH = h;
     boolean compact = !"matrix".equals(config.style) && !"blocks".equals(config.style) && !"world".equals(config.style) && !"calendar".equals(config.style);
     compactTop = config.nearTop && compact && h > w * 1.3f;
@@ -105,7 +116,56 @@ public final class ClockRenderer {
     }
     h = fullH;
     u = Math.min(w, h);
-    if (config.timerOnClock) timerBadge(c);
+    badges(c);
+    c.restore();
+    if (ClockModel.nightActive(config.nightMode, config.nightFrom, config.nightTo, now.getHour() * 60 + now.getMinute())) {
+      // Multiplying by pure red keeps only the red channel; then dim.
+      if (config.nightRed) c.drawColor(0xffff0000, PorterDuff.Mode.MULTIPLY);
+      int a = Math.round(255 * (1 - Math.max(10, Math.min(100, config.nightBrightness)) / 100f));
+      c.drawColor(a << 24);
+    }
+  }
+
+  /** Countdown, focus and stopwatch pills, side by side. */
+  private void badges(Canvas c) {
+    java.util.List<String[]> items = new java.util.ArrayList<>(); // {time, label, "done"?}
+    if (cfg.timerOnClock) {
+      ClockModel.Phase ph = ClockModel.phase(cfg.timer, nowMs);
+      if (ph != ClockModel.Phase.IDLE) {
+        boolean done = ph == ClockModel.Phase.DONE;
+        String label = cfg.timer.label == null ? "" : cfg.timer.label;
+        if (ph == ClockModel.Phase.PAUSED) label = label.isEmpty() ? "paused" : label + " · paused";
+        items.add(new String[] {done ? "Time's up" : ClockModel.formatRemaining(ClockModel.remaining(cfg.timer, nowMs)), label, done ? "1" : ""});
+      }
+    }
+    ClockModel.FocusState fs = ClockModel.focusState(cfg.focus, nowMs);
+    if (fs != null) items.add(new String[] {ClockModel.formatRemaining(fs.remaining), fs.phase + " " + fs.round + "/" + cfg.focus.rounds + (fs.running ? "" : " · paused"), ""});
+    if (cfg.swStarted > 0 || cfg.swAccumulated > 0) {
+      long e = cfg.swAccumulated + (cfg.swStarted > 0 ? Math.max(0, nowMs - cfg.swStarted) : 0);
+      items.add(new String[] {ClockModel.formatStopwatch(e), cfg.swStarted > 0 ? "stopwatch" : "stopwatch · paused", ""});
+    }
+    if (items.isEmpty()) return;
+    float size = u * 0.034f, gapBetween = size * 0.8f;
+    float[] widths = new float[items.size()];
+    float total = 0;
+    for (int i = 0; i < items.size(); i++) {
+      widths[i] = pillWidth(items.get(i), size);
+      total += widths[i] + (i > 0 ? gapBetween : 0);
+    }
+    float scale = total > w * 0.94f ? w * 0.94f / total : 1;
+    float x = (w - total * scale) / 2f;
+    for (int i = 0; i < items.size(); i++) {
+      pill(c, items.get(i), size * scale, x);
+      x += (widths[i] + gapBetween) * scale;
+    }
+  }
+
+  private float pillWidth(String[] it, float size) {
+    Paint tp = text(BOLD, size, t.text);
+    float tw = tp.measureText(it[0]);
+    tp.setTypeface(MEDIUM);
+    float lw = it[1].isEmpty() ? 0 : tp.measureText(it[1]) + size * 0.45f;
+    return size * 0.5f + size * 0.45f + tw + lw + size * 1.4f;
   }
 
   // ------------------------------------------------------------------ helpers
@@ -697,14 +757,9 @@ public final class ClockRenderer {
 
   // ------------------------------------------------------------------ timer
 
-  private void timerBadge(Canvas c) {
-    ClockModel.Phase ph = ClockModel.phase(cfg.timer, nowMs);
-    if (ph == ClockModel.Phase.IDLE) return;
-    boolean done = ph == ClockModel.Phase.DONE;
-    String time = done ? "Time's up" : ClockModel.formatRemaining(ClockModel.remaining(cfg.timer, nowMs));
-    String label = cfg.timer.label == null ? "" : cfg.timer.label;
-    if (ph == ClockModel.Phase.PAUSED) label = label.isEmpty() ? "paused" : label + " · paused";
-    float size = u * 0.034f;
+  private void pill(Canvas c, String[] it, float size, float px) {
+    boolean done = !it[2].isEmpty();
+    String time = it[0], label = it[1];
     Paint tp = text(BOLD, size, done ? t.bg : t.text);
     Paint lp = new Paint(tp);
     lp.setTypeface(MEDIUM);
@@ -712,7 +767,6 @@ public final class ClockRenderer {
     float dot = size * 0.5f, gap = size * 0.45f;
     float tw = tp.measureText(time), lw = label.isEmpty() ? 0 : lp.measureText(label) + gap;
     float pw = dot + gap + tw + lw + size * 1.4f, phh = size * 2f;
-    float px = (w - pw) / 2f;
     boolean portrait = h > w * 1.3f;
     float py;
     if (compactTop) py = Math.round(h * 0.58f) - phh - u * 0.04f; // under the clock, above the app icons

@@ -17,6 +17,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import android.net.Uri;
+import android.widget.SeekBar;
 import android.text.InputType;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -45,7 +48,8 @@ public class SettingsActivity extends Activity {
   private Prefs prefs;
   private ClockPreviewView hero;
   private LinearLayout styleRow, themeRow, root;
-  private TextView themeTitle, timerStatus, wallpaperStatus;
+  private TextView themeTitle, timerStatus, wallpaperStatus, swStatus, focusStatus, alarmStatus;
+  private LinearLayout swActions, focusActions;
   private LinearLayout timerActions;
   private EditText labelField;
   private final Handler handler = new Handler(Looper.getMainLooper());
@@ -157,6 +161,8 @@ public class SettingsActivity extends Activity {
     tc.addView(toggle("Show on the clock", prefs.timerOnClock(), v -> prefs.setBool("timerOnClock", v)));
     tc.addView(toggle("Notify me when it ends", prefs.notifyOnEnd(), v -> prefs.setBool("notify", v)));
 
+    buildExtras();
+
     TextView foot = text("Settings stay on this phone. Nothing is sent anywhere.", 12, 0xff6b7080, false);
     foot.setPadding(0, dp(20), 0, 0);
     root.addView(foot);
@@ -252,7 +258,233 @@ public class SettingsActivity extends Activity {
     dp.show();
   }
 
+  // ------------------------------------------------------------------ stopwatch, focus, alarm, night, sound, more
+
+  private void buildExtras() {
+    section("Stopwatch and focus");
+    LinearLayout sc = card();
+    swStatus = text("", 26, TEXT, true);
+    sc.addView(swStatus);
+    swActions = new LinearLayout(this);
+    sc.addView(swActions);
+    focusStatus = text("", 15, TEXT, false);
+    focusStatus.setPadding(0, dp(16), 0, 0);
+    sc.addView(focusStatus);
+    focusActions = new LinearLayout(this);
+    sc.addView(focusActions);
+    sc.addView(stepper("Focus", "f.focus", 25, 5, 90, 5));
+    sc.addView(stepper("Short break", "f.break", 5, 1, 30, 1));
+    sc.addView(stepper("Long break", "f.long", 15, 5, 60, 5));
+
+    section("Alarm");
+    LinearLayout ac = card();
+    alarmStatus = text("", 26, TEXT, true);
+    ac.addView(alarmStatus);
+    ac.addView(toggle("Daily alarm", prefs.alarmOn(), v -> {
+      prefs.setBool("alarm.on", v);
+      ExtrasReceiver.scheduleAlarm(this);
+      askNotifications();
+    }));
+    Button pick = button("Set the time…", false);
+    pick.setOnClickListener(v -> new TimePickerDialog(this, (tv, hh, mm) -> {
+      prefs.setInt("alarm.time", hh * 60 + mm);
+      prefs.setBool("alarm.on", true);
+      ExtrasReceiver.scheduleAlarm(this);
+      askNotifications();
+      recreate();
+    }, prefs.alarmTime() / 60, prefs.alarmTime() % 60, !prefs.hour12()).show());
+    ac.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+    ac.addView(note("Rings with your alarm sound until you stop or snooze it, even when the app is closed."));
+
+    section("Night");
+    LinearLayout nc = card();
+    String[] modes = {"Off", "Scheduled 22:00–07:00", "Always"};
+    LinearLayout mr = new LinearLayout(this);
+    for (int i = 0; i < modes.length; i++) {
+      final int m = i;
+      Button b = small(modes[i], v -> {
+        prefs.setInt("night.mode", m);
+        recreate();
+      });
+      if (prefs.nightMode() == i) b.setTextColor(ACCENT);
+      mr.addView(b);
+    }
+    nc.addView(mr);
+    if (prefs.nightMode() == 1) {
+      Button from = button("Night starts " + hhmm(prefs.nightFrom()), false);
+      from.setOnClickListener(v -> new TimePickerDialog(this, (tv, hh, mm) -> { prefs.setInt("night.from", hh * 60 + mm); recreate(); }, prefs.nightFrom() / 60, prefs.nightFrom() % 60, !prefs.hour12()).show());
+      Button to = button("Night ends " + hhmm(prefs.nightTo()), false);
+      to.setOnClickListener(v -> new TimePickerDialog(this, (tv, hh, mm) -> { prefs.setInt("night.to", hh * 60 + mm); recreate(); }, prefs.nightTo() / 60, prefs.nightTo() % 60, !prefs.hour12()).show());
+      LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+      bp.topMargin = dp(8);
+      nc.addView(from, bp);
+      nc.addView(to, new LinearLayout.LayoutParams(bp));
+    }
+    nc.addView(text("Brightness at night", 15, TEXT, false));
+    nc.addView(seek(10, 100, prefs.nightBrightness(), v -> prefs.setInt("night.brightness", v)));
+    nc.addView(toggle("Red only at night", prefs.nightRed(), v -> prefs.setBool("night.red", v)));
+    nc.addView(toggle("Pixel shift (burn-in protection)", prefs.pixelShift(), v -> prefs.setBool("pixelShift", v)));
+
+    section("Sound");
+    LinearLayout snd = card();
+    LinearLayout chips = chipWrap(snd);
+    String playing = prefs.getString("ambient", "off");
+    Button off = button("Off", false);
+    off.setOnClickListener(v -> { prefs.setString("ambient", "off"); NoiseService.stop(this); recreate(); });
+    if (playing.equals("off")) off.setTextColor(ACCENT);
+    addChip(chips, off);
+    for (int i = 0; i < NoiseService.KINDS.length; i++) {
+      String k = NoiseService.KINDS[i];
+      Button b = button(NoiseService.NAMES[i].replace(" noise", ""), false);
+      if (playing.equals(k)) b.setTextColor(ACCENT);
+      b.setOnClickListener(v -> {
+        prefs.setString("ambient", k);
+        askNotifications();
+        NoiseService.start(this, k, prefs.getInt("ambient.vol", 50) / 100f, prefs.getInt("ambient.stop", 0));
+        recreate();
+      });
+      addChip(chips, b);
+    }
+    snd.addView(text("Volume", 15, TEXT, false));
+    snd.addView(seek(5, 100, prefs.getInt("ambient.vol", 50), v -> {
+      prefs.setInt("ambient.vol", v);
+      String k = prefs.getString("ambient", "off");
+      if (!k.equals("off")) NoiseService.start(this, k, v / 100f, 0);
+    }));
+    LinearLayout sr = new LinearLayout(this);
+    int[] stops = {0, 15, 30, 60};
+    for (int m : stops) {
+      Button b = small(m == 0 ? "Plays on" : "Stop after " + m + " min", v -> { prefs.setInt("ambient.stop", m); recreate(); });
+      if (prefs.getInt("ambient.stop", 0) == m) b.setTextColor(ACCENT);
+      sr.addView(b);
+    }
+    HorizontalScrollView srs = new HorizontalScrollView(this);
+    srs.addView(sr);
+    snd.addView(srs);
+    snd.addView(note("Made on the phone as it plays: no sound files, nothing downloaded."));
+
+    section("More ways to see the clock");
+    LinearLayout mc = card();
+    Button dream = button("Night clock while charging…", false);
+    dream.setOnClickListener(v -> {
+      try {
+        startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS));
+      } catch (ActivityNotFoundException e) {
+        Toast.makeText(this, "This phone has no screen saver setting.", Toast.LENGTH_LONG).show();
+      }
+    });
+    mc.addView(dream, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+    mc.addView(note("Pick Clock Screen Saver as the screen saver and choose \"While charging\" or \"While docked\": the full-screen clock then starts by itself."));
+    mc.addView(toggle("Floating clock over other apps", prefs.raw().getBoolean("floating", false) && FloatingClockService.allowed(this), v -> {
+      if (v && !FloatingClockService.allowed(this)) {
+        Toast.makeText(this, "Allow Clock Screen Saver to display over other apps, then turn this on again.", Toast.LENGTH_LONG).show();
+        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        return;
+      }
+      prefs.setBool("floating", v);
+      if (v) startForegroundService(new Intent(this, FloatingClockService.class));
+      else stopService(new Intent(this, FloatingClockService.class));
+    }));
+    mc.addView(note("Home-screen widget: touch and hold the Home Screen, tap Widgets and pick Clock Screen Saver."));
+  }
+
+  private String hhmm(int m) {
+    return ClockModel.pad(m / 60) + ":" + ClockModel.pad(m % 60);
+  }
+
+  private TextView note(String s) {
+    TextView t = text(s, 13, MUTED, false);
+    t.setPadding(0, dp(8), 0, dp(4));
+    return t;
+  }
+
+  interface IntListener {
+    void on(int v);
+  }
+
+  private SeekBar seek(int min, int max, int value, IntListener l) {
+    SeekBar sb = new SeekBar(this);
+    sb.setMin(min);
+    sb.setMax(max);
+    sb.setProgress(value);
+    sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      @Override public void onProgressChanged(SeekBar s, int p, boolean user) { if (user) l.on(p); }
+      @Override public void onStartTrackingTouch(SeekBar s) {}
+      @Override public void onStopTrackingTouch(SeekBar s) { refresh(); }
+    });
+    sb.setPadding(dp(4), dp(10), dp(4), dp(10));
+    return sb;
+  }
+
+  private View stepper(String label, String key, int def, int min, int max, int step) {
+    LinearLayout row = new LinearLayout(this);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    TextView t = text(label + ": " + prefs.getInt(key, def) + " min", 15, TEXT, false);
+    row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+    row.addView(small("−", v -> { prefs.setInt(key, Math.max(min, prefs.getInt(key, def) - step)); t.setText(label + ": " + prefs.getInt(key, def) + " min"); ExtrasReceiver.scheduleFocus(this); }));
+    row.addView(small("+", v -> { prefs.setInt(key, Math.min(max, prefs.getInt(key, def) + step)); t.setText(label + ": " + prefs.getInt(key, def) + " min"); ExtrasReceiver.scheduleFocus(this); }));
+    return row;
+  }
+
+  private void askNotifications() {
+    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+    }
+  }
+
+  private void updateExtras() {
+    long now = System.currentTimeMillis();
+    long started = prefs.swStarted(), acc = prefs.swAccumulated();
+    swStatus.setText("Stopwatch " + ClockModel.formatStopwatch(prefs.swElapsed(now)));
+    swStatus.setTextColor(started > 0 ? TEXT : MUTED);
+    swActions.removeAllViews();
+    swActions.addView(small(started > 0 ? "Stop" : acc > 0 ? "Continue" : "Start", v -> {
+      long t = System.currentTimeMillis();
+      if (prefs.swStarted() > 0) prefs.saveStopwatch(0, prefs.swElapsed(t));
+      else prefs.saveStopwatch(t, prefs.swAccumulated());
+      updateExtras();
+    }));
+    if (started == 0 && acc > 0) swActions.addView(small("Reset", v -> { prefs.saveStopwatch(0, 0); updateExtras(); }));
+
+    ClockModel.Focus f = prefs.focus();
+    ClockModel.FocusState fs = ClockModel.focusState(f, now);
+    focusStatus.setText(fs == null ? "Focus: " + f.focusMin + " min, then a " + f.breakMin + " min break" : fs.phase + " · round " + fs.round + " of " + f.rounds + " · " + ClockModel.formatRemaining(fs.remaining) + (fs.running ? "" : " · paused"));
+    focusActions.removeAllViews();
+    if (fs == null) {
+      focusActions.addView(small("Start focus", v -> {
+        ClockModel.Focus x = prefs.focus();
+        x.startedAt = System.currentTimeMillis();
+        x.pausedElapsed = -1;
+        prefs.saveFocus(x);
+        ExtrasReceiver.scheduleFocus(this);
+        askNotifications();
+        updateExtras();
+      }));
+    } else {
+      focusActions.addView(small(fs.running ? "Pause" : "Resume", v -> {
+        ClockModel.Focus x = prefs.focus();
+        long t = System.currentTimeMillis();
+        if (x.pausedElapsed >= 0) { x.startedAt = t - x.pausedElapsed; x.pausedElapsed = -1; }
+        else { x.pausedElapsed = t - x.startedAt; x.startedAt = 0; }
+        prefs.saveFocus(x);
+        ExtrasReceiver.scheduleFocus(this);
+        updateExtras();
+      }));
+      focusActions.addView(small("End", v -> {
+        ClockModel.Focus x = prefs.focus();
+        x.startedAt = 0;
+        x.pausedElapsed = -1;
+        prefs.saveFocus(x);
+        ExtrasReceiver.scheduleFocus(this);
+        updateExtras();
+      }));
+    }
+    alarmStatus.setText(prefs.alarmOn() ? "Alarm " + hhmm(prefs.alarmTime()) : "No alarm");
+    alarmStatus.setTextColor(prefs.alarmOn() ? TEXT : MUTED);
+  }
+
   private void updateTimer() {
+    if (swStatus != null) updateExtras();
     ClockModel.Timer t = prefs.timer();
     long now = System.currentTimeMillis();
     ClockModel.Phase ph = ClockModel.phase(t, now);
@@ -321,6 +553,7 @@ public class SettingsActivity extends Activity {
   private void refresh() {
     String style = prefs.style();
     hero.setConfig(ClockWallpaperService.config(prefs));
+    ClockWidgetProvider.updateAll(this);
     wallpaperStatus.setText(isActiveWallpaper() ? "Clock Screen Saver is your wallpaper." : "Not your wallpaper yet. Tap above, then Set wallpaper.");
 
     styleRow.removeAllViews();
@@ -340,6 +573,11 @@ public class SettingsActivity extends Activity {
       c.style = id;
       c.theme = Themes.get(prefs.themeFor(id));
       c.timerOnClock = false;
+      c.focus = new ClockModel.Focus();
+      c.swStarted = 0;
+      c.swAccumulated = 0;
+      c.pixelShift = false;
+      c.nightMode = 0;
       pv.setConfig(c);
       item.addView(pv, new LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
       TextView n = text(Themes.STYLE_NAMES[i], 12, id.equals(style) ? TEXT : MUTED, id.equals(style));

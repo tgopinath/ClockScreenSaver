@@ -70,6 +70,9 @@ describe('ChronoScreen desktop app', () => {
       ['Themes', 'Themes'],
       ['World Clock', 'World Clock'],
       ['Timer', 'Timer'],
+      ['Alarm', 'Alarm'],
+      ['Night & Sound', 'Night & Sound'],
+      ['Widgets', 'Widgets'],
       ['Customization', 'Customization'],
       ['Screensaver', 'Screensaver Settings'],
       ['About', 'About'],
@@ -274,6 +277,96 @@ describe('ChronoScreen desktop app', () => {
     assert.equal(await win.getByTestId('timer-remaining').innerText(), "Time's up");
     await win.getByRole('button', { name: 'Dismiss' }).click();
     assert.ok(await waitFor(async () => (await timerNow()).finishedAt === null));
+  });
+
+  it('runs the stopwatch and shows it on the screensaver', async () => {
+    await nav(win, 'Timer');
+    await win.getByRole('radio', { name: 'Stopwatch' }).click();
+    await win.getByRole('button', { name: 'Start', exact: true }).click();
+    await new Promise((r) => setTimeout(r, 1300));
+    await win.getByRole('button', { name: 'Lap' }).click();
+    await win.getByRole('button', { name: 'Stop', exact: true }).click();
+    const sw = (await win.evaluate(() => window.chrono.getSettings())).stopwatch;
+    assert.equal(sw.startedAt, null);
+    assert.ok(sw.accumulatedMs >= 1200, `elapsed ${sw.accumulatedMs}`);
+    assert.equal(sw.laps.length, 1);
+    assert.match(await win.getByTestId('stopwatch-elapsed').innerText(), /^0:0[1-9]\.\d$/);
+    const saver = await openSaver(app, win);
+    assert.match(await saver.locator('.cs-stopwatch').innerText(), /0:0\d[\s\S]*paused/);
+    await closing(saver.keyboard.press('Escape'));
+    assert.ok(await waitFor(async () => saverWindows(app).length === 0));
+    await win.getByRole('button', { name: 'Reset' }).click();
+    assert.ok(await waitFor(async () => (await win.evaluate(() => window.chrono.getSettings())).stopwatch.accumulatedMs === 0));
+  });
+
+  it('runs a focus session with pause and skip', async () => {
+    await nav(win, 'Timer');
+    await win.getByRole('radio', { name: 'Focus' }).click();
+    await win.getByRole('button', { name: 'Start focus' }).click();
+    await win.getByText('Focus · round 1 of 4').waitFor({ timeout: 3000 });
+    assert.match(await win.getByTestId('focus-remaining').innerText(), /^2[45]:\d\d$/);
+    await win.getByRole('button', { name: 'Skip to break' }).click();
+    await win.getByText('Break · round 1 of 4').waitFor({ timeout: 3000 });
+    await win.getByRole('button', { name: 'Pause', exact: true }).click();
+    await win.getByText('Break · round 1 of 4 · paused').waitFor({ timeout: 3000 });
+    await win.getByRole('button', { name: 'End session' }).click();
+    assert.ok(await waitFor(async () => (await win.evaluate(() => window.chrono.getSettings())).focus.startedAt === null));
+  });
+
+  it('rings the alarm with sound, snoozes and stops it', async () => {
+    const audioWindows = () => app.windows().filter((w) => !w.isClosed() && w.url().includes('mode=audio'));
+    await nav(win, 'Alarm');
+    await win.getByRole('switch', { name: 'Alarm on' }).click();
+    assert.ok(await waitFor(async () => (await win.evaluate(() => window.chrono.getSettings())).alarm.enabled));
+    await win.getByRole('status').filter({ hasText: /^Rings / }).waitFor({ timeout: 3000 });
+    // Ring it now, as the main process does at the alarm time.
+    await win.evaluate(() => window.chrono.updateSettings({ alarm: { ringingSince: Date.now(), lastRang: Date.now() } }));
+    await win.locator('.alarm-banner.ringing').waitFor({ timeout: 3000 });
+    assert.ok(await waitFor(async () => audioWindows().length === 1), 'a hidden window plays the alarm');
+    const saver = await openSaver(app, win);
+    assert.match(await saver.locator('.cs-alarm').innerText(), /Alarm/);
+    await closing(saver.keyboard.press('Escape'));
+    assert.ok(await waitFor(async () => saverWindows(app).length === 0));
+    await win.getByRole('button', { name: /^Snooze/ }).click();
+    await win.locator('.alarm-banner.snoozed').waitFor({ timeout: 3000 });
+    await win.getByRole('button', { name: 'Cancel snooze' }).click();
+    assert.ok(await waitFor(async () => audioWindows().length === 0, 5000), 'sound window closes when quiet');
+    await win.getByRole('switch', { name: 'Alarm on' }).click();
+  });
+
+  it('dims and reddens the clock at night, plays a sound, and shifts pixels', async () => {
+    await nav(win, 'Night & Sound');
+    await win.getByRole('radio', { name: 'Always' }).click();
+    await win.getByRole('radio', { name: 'Rain' }).click();
+    assert.ok(await waitFor(async () => app.windows().some((w) => !w.isClosed() && w.url().includes('mode=audio'))), 'sound window opens');
+    const saver = await openSaver(app, win);
+    assert.equal(await saver.locator('.cs-night-red').count(), 1);
+    const dim = await saver.locator('.cs-night-dim').evaluate((el) => getComputedStyle(el).opacity);
+    assert.ok(Math.abs(Number(dim) - 0.6) < 0.05, `dim opacity ${dim}`);
+    assert.match(await saver.locator('.cs-layer').getAttribute('style'), /translate/);
+    await closing(saver.keyboard.press('Escape'));
+    assert.ok(await waitFor(async () => saverWindows(app).length === 0));
+    await win.getByRole('radio', { name: 'Off' }).first().click();
+    await win.getByRole('radio', { name: 'Off', exact: true }).last().click();
+    assert.ok(await waitFor(async () => {
+      const s = await win.evaluate(() => window.chrono.getSettings());
+      return s.night.mode === 'off' && s.ambient.sound === 'off';
+    }));
+  });
+
+  it('opens the floating clock and shows the calendar widget', async () => {
+    await nav(win, 'Widgets');
+    await win.getByRole('switch', { name: 'Calendar widget' }).click();
+    await win.locator('.widgets-preview .cs-month .today').waitFor({ timeout: 3000 });
+    await win.getByRole('switch', { name: 'Floating clock' }).click();
+    const mini = () => app.windows().find((w) => !w.isClosed() && w.url().includes('mode=mini'));
+    assert.ok(await waitFor(async () => !!mini()));
+    await mini().waitForSelector('.cs-stage');
+    assert.equal(await mini().locator('.cs-badges').count(), 0, 'no badges on the small clock');
+    await mini().locator('.mini-close').click({ force: true });
+    assert.ok(await waitFor(async () => !mini()), 'closes from its own button');
+    assert.equal((await win.evaluate(() => window.chrono.getSettings())).floating.enabled, false);
+    await win.getByRole('switch', { name: 'Calendar widget' }).click();
   });
 
   it('remembers settings after a restart', async () => {

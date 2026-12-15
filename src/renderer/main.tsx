@@ -11,6 +11,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Dashboard } from './Dashboard';
 import { SettingsProvider } from './hooks/useSettings';
+import { AudioHost, MiniClock } from './Background';
 import { Identify, Saver } from './Saver';
 
 const mode = new URLSearchParams(location.search).get('mode') ?? 'dashboard';
@@ -22,7 +23,7 @@ if (mode === 'identify') {
 } else {
   root.render(
     <StrictMode>
-      <SettingsProvider>{mode === 'saver' ? <Saver /> : <Dashboard />}</SettingsProvider>
+      <SettingsProvider>{mode === 'saver' ? <Saver /> : mode === 'mini' ? <MiniClock /> : mode === 'audio' ? <AudioHost /> : <Dashboard />}</SettingsProvider>
     </StrictMode>,
   );
 }

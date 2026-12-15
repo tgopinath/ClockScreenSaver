@@ -2,4 +2,6 @@
 <resources>
   <string name="app_name">Clock Screen Saver</string>
   <string name="wallpaper_description">Eleven full-screen clock styles with their own themes, and a countdown timer.</string>
+  <string name="widget_description">The time and date, in your clock\'s theme.</string>
+  <string name="dream_name">Clock Screen Saver</string>
 </resources>

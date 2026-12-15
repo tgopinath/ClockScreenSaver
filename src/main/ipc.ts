@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
 import { IPC, type AppInfo } from '../shared/ipc';
 import { CLOCK_STYLE_IDS, type ClockStyleId, type DeepPartial, type Settings } from '../shared/settings';
+import { searchPlaces, type ExtrasWatcher } from './extras';
 import type { NativeIntegration } from './platform';
 import { listDisplays, type ScreensaverController } from './screensaver';
 import type { SettingsStore } from './settingsStore';
@@ -12,7 +13,7 @@ function broadcast(channel: string, payload: unknown) {
   }
 }
 
-export function registerIpc(store: SettingsStore, saver: ScreensaverController, native: NativeIntegration) {
+export function registerIpc(store: SettingsStore, saver: ScreensaverController, native: NativeIntegration, extras?: ExtrasWatcher) {
   ipcMain.handle(IPC.getSettings, () => store.get());
   ipcMain.handle(IPC.updateSettings, (_e, patch: DeepPartial<Settings>) => store.update(patch));
   ipcMain.handle(IPC.resetSettings, () => store.reset());
@@ -62,6 +63,8 @@ export function registerIpc(store: SettingsStore, saver: ScreensaverController, 
   ipcMain.handle(IPC.nativeInstall, () => native.install(store.get()));
   ipcMain.handle(IPC.nativeUninstall, () => native.uninstall());
   ipcMain.handle(IPC.openSystemSettings, () => native.openSystemSettings());
+  ipcMain.handle(IPC.weatherSearch, async (_e, q: unknown) => (typeof q === 'string' ? searchPlaces(q).catch(() => []) : []));
+  ipcMain.handle(IPC.weatherRefresh, () => extras?.refreshWeather() ?? null);
 }
 
 export function applyLoginItem(s: Settings) {

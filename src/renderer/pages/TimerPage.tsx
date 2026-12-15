@@ -15,6 +15,7 @@ import {
   validateTimer,
 } from '../../shared/timer';
 import { Button, Card, PageHeader, Row, Segmented, Toggle } from '../components/ui';
+import { FocusPanel, StopwatchPanel } from './StopwatchFocus';
 import { useNow } from '../hooks/useNow';
 import { useSettings } from '../hooks/useSettings';
 
@@ -74,7 +75,39 @@ function NumberField({ label, value, max, onChange }: { label: string; value: nu
   );
 }
 
+type Tab = 'countdown' | 'stopwatch' | 'focus';
+
+const SUBTITLES: Record<Tab, string> = {
+  countdown: 'Count down a few minutes, a few hours, or to a date and time. The countdown shows on your clock.',
+  stopwatch: 'Time anything, with laps. It keeps counting with this window closed.',
+  focus: 'Work in focus blocks with short breaks between them, and a longer break after a set.',
+};
+
 export function TimerPage() {
+  const [tab, setTab] = useState<Tab>('countdown');
+  return (
+    <div className="page">
+      <PageHeader title="Timer" subtitle={SUBTITLES[tab]} />
+      <div className="page-tabs">
+        <Segmented<Tab>
+          label="Timer mode"
+          value={tab}
+          options={[
+            { value: 'countdown', label: 'Countdown' },
+            { value: 'stopwatch', label: 'Stopwatch' },
+            { value: 'focus', label: 'Focus' },
+          ]}
+          onChange={setTab}
+        />
+      </div>
+      {tab === 'countdown' && <CountdownPanel />}
+      {tab === 'stopwatch' && <StopwatchPanel />}
+      {tab === 'focus' && <FocusPanel />}
+    </div>
+  );
+}
+
+function CountdownPanel() {
   const { settings, update } = useSettings();
   const now = useNow().getTime();
   const t = settings.timer;
@@ -107,9 +140,7 @@ export function TimerPage() {
   const apply = (p: ReturnType<typeof pauseTimerPatch>) => p && void update(p);
 
   return (
-    <div className="page">
-      <PageHeader title="Timer" subtitle="Count down a few minutes, a few hours, or to a date and time. The countdown shows on your clock." />
-
+    <>
       {state.phase !== 'idle' && (
         <section className={`card timer-live phase-${state.phase}`} aria-live="polite">
           <div className="timer-live-main">
@@ -241,6 +272,6 @@ export function TimerPage() {
           </p>
         </Card>
       </div>
-    </div>
+    </>
   );
 }

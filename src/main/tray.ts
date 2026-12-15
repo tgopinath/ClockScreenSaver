@@ -1,7 +1,21 @@
 import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
 import type { PageId } from '../shared/ipc';
 import { CLOCK_STYLE_IDS, type ClockStyleId } from '../shared/settings';
-import { clearTimerPatch, formatRemaining, timerState } from '../shared/timer';
+import { clearTimerPatch, formatRemaining, MINUTE, timerState } from '../shared/timer';
+import {
+  alarmPhase,
+  AMBIENT_NAMES,
+  AMBIENT_SOUNDS,
+  ambientNow,
+  dismissAlarmPatch,
+  focusState,
+  FOCUS_PHASE_NAMES,
+  pauseFocusPatch,
+  resumeFocusPatch,
+  snoozeAlarmPatch,
+  startFocusPatch,
+  stopFocusPatch,
+} from '../shared/extras';
 import { assetPath } from './paths';
 import type { ScreensaverController } from './screensaver';
 import type { SettingsStore } from './settingsStore';
@@ -64,10 +78,57 @@ export function createTray(opts: {
             { label: timer.phase === 'done' ? 'Dismiss Timer' : 'Cancel Timer', click: () => store.update(clearTimerPatch()) },
           ];
 
+    const now = Date.now();
+    const ap = alarmPhase(settings.alarm, now);
+    const alarmItems: MenuItemConstructorOptions[] =
+      ap === 'ringing'
+        ? [
+            { label: `Alarm${settings.alarm.label ? ` · ${settings.alarm.label}` : ''}`, enabled: false },
+            { label: `Snooze ${settings.alarm.snoozeMinutes} min`, click: () => store.update(snoozeAlarmPatch(store.get().alarm, Date.now())) },
+            { label: 'Stop Alarm', click: () => store.update(dismissAlarmPatch()) },
+            { type: 'separator' },
+          ]
+        : ap === 'snoozed'
+          ? [{ label: 'Cancel Snooze', click: () => store.update(dismissAlarmPatch()) }, { type: 'separator' }]
+          : [];
+    const f = focusState(settings.focus, now);
+    const focusItems: MenuItemConstructorOptions[] = !f.phase
+      ? [{ label: 'Start Focus Session', click: () => store.update(startFocusPatch(Date.now())) }]
+      : [
+          {
+            label: `${FOCUS_PHASE_NAMES[f.phase]} · round ${f.round} of ${f.rounds}${f.running ? '' : ' · paused'}`,
+            click: () => openDashboard('timer'),
+          },
+          f.running
+            ? { label: 'Pause Focus', click: () => { const p = pauseFocusPatch(store.get().focus, Date.now()); if (p) store.update(p); } }
+            : { label: 'Resume Focus', click: () => { const p = resumeFocusPatch(store.get().focus, Date.now()); if (p) store.update(p); } },
+          { label: 'End Focus Session', click: () => store.update(stopFocusPatch()) },
+        ];
+    const playing = ambientNow(settings.ambient, now);
+    const soundMenu: MenuItemConstructorOptions = {
+      label: 'Sound',
+      submenu: AMBIENT_SOUNDS.map((id) => ({
+        label: AMBIENT_NAMES[id],
+        type: 'radio' as const,
+        checked: playing === id,
+        click: () => store.update({ ambient: { sound: id, stopAt: id === 'off' ? null : store.get().ambient.stopAt } }),
+      })),
+    };
+
     const template: MenuItemConstructorOptions[] = [
+      ...alarmItems,
       { label: statusLabel, enabled: false },
       { type: 'separator' },
       ...timerItems,
+      ...focusItems,
+      { type: 'separator' },
+      soundMenu,
+      {
+        label: 'Floating Clock',
+        type: 'checkbox',
+        checked: settings.floating.enabled,
+        click: (item) => store.update({ floating: { enabled: item.checked } }),
+      },
       { type: 'separator' },
       { label: 'Open Clock Screen Saver', click: () => openDashboard('home') },
       { label: 'Start Screensaver Now', click: () => saver.activate('tray') },
@@ -103,7 +164,11 @@ export function createTray(opts: {
   saver.on('status', rebuild);
   store.on('change', rebuild);
   // "Time's up" stays for a few minutes after a timer ends; refresh so it clears on time.
-  setInterval(() => timerState(store.get().timer, Date.now()).phase !== 'idle' && rebuild(), 60_000).unref();
+  setInterval(() => {
+    const s = store.get();
+    const t = Date.now();
+    if (timerState(s.timer, t).phase !== 'idle' || focusState(s.focus, t).phase || alarmPhase(s.alarm, t) !== 'off') rebuild();
+  }, MINUTE).unref();
   if (process.platform === 'win32') tray.on('click', () => openDashboard());
   return tray;
 }

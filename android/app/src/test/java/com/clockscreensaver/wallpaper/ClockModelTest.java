@@ -78,4 +78,57 @@ public class ClockModelTest {
     assertEquals("Carbon Lime", Themes.get("carbon-lime").name);
     assertEquals(0xffd2ff3d, Themes.get("carbon-lime").accent);
   }
+
+  // ------------------------------------------------------------------ extras (same rules as src/shared/extras.ts)
+
+  @Test
+  public void focusWalksThroughPhases() {
+    ClockModel.Focus f = new ClockModel.Focus();
+    long t0 = 1_000_000_000_000L;
+    assertNull(ClockModel.focusState(f, t0));
+    f.startedAt = t0;
+    ClockModel.FocusState s = ClockModel.focusState(f, t0 + 10 * ClockModel.MINUTE);
+    assertEquals("Focus", s.phase);
+    assertEquals(15 * ClockModel.MINUTE, s.remaining);
+    assertEquals("Break", ClockModel.focusState(f, t0 + 27 * ClockModel.MINUTE).phase);
+    assertEquals(2, ClockModel.focusState(f, t0 + 30 * ClockModel.MINUTE).round);
+    assertEquals("Long break", ClockModel.focusState(f, t0 + 116 * ClockModel.MINUTE).phase);
+    assertEquals(1, ClockModel.focusState(f, t0 + 131 * ClockModel.MINUTE).round);
+    f.startedAt = 0;
+    f.pausedElapsed = 5 * ClockModel.MINUTE;
+    assertEquals(false, ClockModel.focusState(f, t0).running);
+  }
+
+  @Test
+  public void nightScheduleCrossesMidnight() {
+    assertTrue(ClockModel.nightActive(1, 22 * 60, 7 * 60, 23 * 60));
+    assertTrue(ClockModel.nightActive(1, 22 * 60, 7 * 60, 3 * 60));
+    assertEquals(false, ClockModel.nightActive(1, 22 * 60, 7 * 60, 12 * 60));
+    assertTrue(ClockModel.nightActive(2, 0, 0, 12 * 60));
+    assertEquals(false, ClockModel.nightActive(0, 22 * 60, 7 * 60, 23 * 60));
+  }
+
+  @Test
+  public void pixelShiftStaysSmall() {
+    for (int i = 0; i < 20; i++) {
+      float[] o = ClockModel.pixelShift(i * ClockModel.MINUTE);
+      assertTrue(Math.abs(o[0]) <= 1 && Math.abs(o[1]) <= 1);
+    }
+  }
+
+  @Test
+  public void alarmRingsTomorrowOnceTimeHasPassed() {
+    java.time.ZoneId z = java.time.ZoneId.of("Europe/London");
+    long noon = java.time.ZonedDateTime.of(2026, 12, 14, 12, 0, 0, 0, z).toInstant().toEpochMilli();
+    long seven = java.time.ZonedDateTime.of(2026, 12, 15, 7, 0, 0, 0, z).toInstant().toEpochMilli();
+    assertEquals(seven, ClockModel.nextAlarm(7 * 60, noon, z));
+    assertEquals(seven, ClockModel.nextAlarm(7 * 60, seven - 1000, z));
+    assertEquals(seven + ClockModel.DAY, ClockModel.nextAlarm(7 * 60, seven, z));
+  }
+
+  @Test
+  public void stopwatchFormat() {
+    assertEquals("1:05", ClockModel.formatStopwatch(65_000));
+    assertEquals("1:02:03", ClockModel.formatStopwatch(3_723_000));
+  }
 }
