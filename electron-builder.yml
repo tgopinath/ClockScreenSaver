@@ -26,6 +26,7 @@ mac:
   extendInfo:
     LSUIElement: false
     NSHumanReadableCopyright: Copyright © 2026 Clock Screen Saver
+    NSAppleEventsUsageDescription: The Now playing widget asks Music or Spotify for the song that's playing. Nothing is sent anywhere.
   # The native ScreenSaver.framework plug-in ships inside the app's Resources.
   extraResources:
     - from: "native/macos/build/Clock Screen Saver.saver"

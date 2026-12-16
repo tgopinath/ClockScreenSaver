@@ -16,8 +16,8 @@ import java.time.ZoneId;
 
 /** The daily alarm (ring, snooze, stop) and focus-phase notifications, scheduled with AlarmManager. */
 public class ExtrasReceiver extends BroadcastReceiver {
-  static final String RING = "ring", SNOOZE = "snooze", STOP = "stop", FOCUS = "focus";
-  static final int ALARM_ID = 20, FOCUS_ID = 21;
+  static final String RING = "ring", SNOOZE = "snooze", STOP = "stop", FOCUS = "focus", AUTO = "autostart";
+  static final int ALARM_ID = 20, FOCUS_ID = 21, AUTO_ID = 22;
 
   @Override
   public void onReceive(Context ctx, Intent intent) {
@@ -29,7 +29,15 @@ public class ExtrasReceiver extends BroadcastReceiver {
       case "android.intent.action.MY_PACKAGE_REPLACED":
         scheduleAlarm(ctx);
         scheduleFocus(ctx);
+        scheduleAuto(ctx);
         TimerReceiver.schedule(ctx, prefs.timer());
+        break;
+      case AUTO:
+        if (ClockModel.scheduleActive(prefs.autoOn(), prefs.autoFrom(), prefs.autoTo(), prefs.autoDays(),
+            java.time.ZonedDateTime.now(ZoneId.systemDefault()))) {
+          showNightClock(ctx);
+        }
+        scheduleAuto(ctx); // the next one
         break;
       case RING:
         ring(ctx, prefs);
@@ -110,6 +118,43 @@ public class ExtrasReceiver extends BroadcastReceiver {
     PendingIntent pi = pending(ctx, RING, 0);
     am.cancel(pi);
     if (prefs.alarmOn()) set(ctx, ClockModel.nextAlarm(prefs.alarmTime(), System.currentTimeMillis(), ZoneId.systemDefault()), pi);
+  }
+
+  /**
+   * Starts the full-screen night clock. Android doesn't let apps open screens from the background,
+   * so this uses a full-screen notification: with the screen off or locked the clock opens by itself;
+   * while the phone is in use it shows as a banner you tap.
+   */
+  private static void showNightClock(Context ctx) {
+    NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    channel(nm, "nightclock", "Night clock (schedule)", NotificationManager.IMPORTANCE_HIGH, false);
+    Intent open = new Intent(ctx, NightClockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    PendingIntent pi = PendingIntent.getActivity(ctx, 7, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    nm.notify(AUTO_ID, new Notification.Builder(ctx, "nightclock")
+        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        .setContentTitle("Night clock")
+        .setContentText("Tap to show the clock.")
+        .setCategory(Notification.CATEGORY_REMINDER)
+        .setFullScreenIntent(pi, true)
+        .setContentIntent(pi)
+        .setAutoCancel(true)
+        .setTimeoutAfter(5 * ClockModel.MINUTE)
+        .build());
+  }
+
+  /** Set (or clear) the next scheduled start of the night clock. */
+  static void scheduleAuto(Context ctx) {
+    Prefs prefs = new Prefs(ctx);
+    AlarmManager am = ctx.getSystemService(AlarmManager.class);
+    if (am == null) return;
+    PendingIntent pi = pending(ctx, AUTO, 8);
+    am.cancel(pi);
+    long next = ClockModel.nextScheduleStart(prefs.autoOn(), prefs.autoFrom(), prefs.autoTo(), prefs.autoDays(), System.currentTimeMillis(), ZoneId.systemDefault());
+    if (next <= 0) return;
+    boolean exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
+    if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
   }
 
   /** Wake up at the end of the current focus phase to say what's next. */

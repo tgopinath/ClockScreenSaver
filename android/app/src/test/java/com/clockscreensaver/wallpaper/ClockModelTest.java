@@ -131,4 +131,41 @@ public class ClockModelTest {
     assertEquals("1:05", ClockModel.formatStopwatch(65_000));
     assertEquals("1:02:03", ClockModel.formatStopwatch(3_723_000));
   }
+
+  private static java.time.ZonedDateTime at(int y, int mo, int d, int h, int mi) {
+    return java.time.ZonedDateTime.of(y, mo, d, h, mi, 0, 0, java.time.ZoneId.of("UTC"));
+  }
+
+  @Test
+  public void scheduleCrossesMidnightLikeDesktop() {
+    int fridays = 1 << 5;
+    // 2026-12-18 is a Friday.
+    assertTrue(!ClockModel.scheduleActive(true, 22 * 60, 7 * 60, fridays, at(2026, 12, 18, 21, 59)));
+    assertTrue(ClockModel.scheduleActive(true, 22 * 60, 7 * 60, fridays, at(2026, 12, 18, 22, 0)));
+    assertTrue(ClockModel.scheduleActive(true, 22 * 60, 7 * 60, fridays, at(2026, 12, 19, 3, 0)));
+    assertTrue(!ClockModel.scheduleActive(true, 22 * 60, 7 * 60, fridays, at(2026, 12, 19, 7, 0)));
+    assertTrue(!ClockModel.scheduleActive(true, 22 * 60, 7 * 60, fridays, at(2026, 12, 19, 22, 30)));
+    assertTrue(!ClockModel.scheduleActive(false, 22 * 60, 7 * 60, fridays, at(2026, 12, 18, 23, 0)));
+    assertTrue(ClockModel.scheduleActive(true, 12 * 60, 13 * 60, ClockModel.ALL_DAYS, at(2026, 12, 16, 12, 30)));
+  }
+
+  @Test
+  public void nextScheduleStartAndEnd() {
+    java.time.ZoneId utc = java.time.ZoneId.of("UTC");
+    long wed = at(2026, 12, 16, 9, 0).toInstant().toEpochMilli();
+    assertEquals(at(2026, 12, 18, 22, 0).toInstant().toEpochMilli(), ClockModel.nextScheduleStart(true, 22 * 60, 7 * 60, 1 << 5, wed, utc));
+    assertEquals(0, ClockModel.nextScheduleStart(false, 22 * 60, 7 * 60, 1 << 5, wed, utc));
+    long sat3 = at(2026, 12, 19, 3, 0).toInstant().toEpochMilli();
+    assertEquals(at(2026, 12, 19, 7, 0).toInstant().toEpochMilli(), ClockModel.scheduleEnd(true, 22 * 60, 7 * 60, 1 << 5, sat3, utc));
+    assertEquals(0, ClockModel.scheduleEnd(true, 22 * 60, 7 * 60, 1 << 5, wed, utc));
+  }
+
+  @Test
+  public void musicPillShortens() {
+    assertNull(ClockModel.musicPill("  ", "x"));
+    String[] p = ClockModel.musicPill("A very long song title that goes on and on", "Artist");
+    assertNotNull(p);
+    assertTrue(p[0].length() <= 34);
+    assertEquals("Artist", p[1]);
+  }
 }

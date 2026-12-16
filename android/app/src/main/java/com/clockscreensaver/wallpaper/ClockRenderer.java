@@ -41,6 +41,8 @@ public final class ClockRenderer {
     public boolean nightRed = true, pixelShift = true;
     public ClockModel.Focus focus = new ClockModel.Focus();
     public long swStarted, swAccumulated;
+    /** Now playing: {title, artist} or null; read each frame while the pill is on. */
+    public java.util.function.Supplier<String[]> music;
   }
 
   /** True when the theme's background is light (for dark status-bar and launcher text). */
@@ -143,6 +145,11 @@ public final class ClockRenderer {
     if (cfg.swStarted > 0 || cfg.swAccumulated > 0) {
       long e = cfg.swAccumulated + (cfg.swStarted > 0 ? Math.max(0, nowMs - cfg.swStarted) : 0);
       items.add(new String[] {ClockModel.formatStopwatch(e), cfg.swStarted > 0 ? "stopwatch" : "stopwatch · paused", ""});
+    }
+    if (cfg.music != null) {
+      String[] song = cfg.music.get();
+      String[] pill = song == null ? null : ClockModel.musicPill(song[0], song[1]);
+      if (pill != null) items.add(pill);
     }
     if (items.isEmpty()) return;
     float size = u * 0.034f, gapBetween = size * 0.8f;

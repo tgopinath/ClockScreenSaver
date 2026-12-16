@@ -386,6 +386,78 @@ export function nightActive(n: NightSettings, date: Date): boolean {
   return n.from < n.to ? m >= n.from && m < n.to : m >= n.from || m < n.to;
 }
 
+// ================================================================ auto-start
+
+export interface AutoStartSettings {
+  /** Show the clock by itself every day in a time window (e.g. 22:00–07:00 as a night clock). */
+  schedule: boolean;
+  /** Minutes after midnight, local time. The window may cross midnight. */
+  from: number;
+  to: number;
+  /** Days the window *starts* on, 0 = Sunday … 6 = Saturday. */
+  days: number[];
+  /** Laptops: start the clock when the power adapter is plugged in. */
+  onPower: boolean;
+  /** Laptops: start the clock when an external display is connected (docking). */
+  onDock: boolean;
+}
+
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
+export function defaultAutoStart(): AutoStartSettings {
+  return { schedule: false, from: 22 * 60, to: 7 * 60, days: [...ALL_DAYS], onPower: false, onDock: false };
+}
+
+export function normalizeAutoStart(v: unknown): AutoStartSettings {
+  const d = defaultAutoStart();
+  const a = isObj(v) ? v : {};
+  const days = Array.isArray(a.days)
+    ? [...new Set(a.days.filter((x): x is number => Number.isInteger(x) && x >= 0 && x <= 6))].sort()
+    : d.days;
+  return {
+    schedule: bool(a.schedule, d.schedule),
+    from: int(a.from, d.from, 0, 24 * 60 - 1),
+    to: int(a.to, d.to, 0, 24 * 60 - 1),
+    days,
+    onPower: bool(a.onPower, d.onPower),
+    onDock: bool(a.onDock, d.onDock),
+  };
+}
+
+/**
+ * True when `date` falls inside the scheduled window. For a window that crosses midnight the
+ * early-morning part belongs to the day the window started (Friday 22:00–07:00 covers Saturday 03:00).
+ */
+export function scheduleActive(a: AutoStartSettings, date: Date): boolean {
+  if (!a.schedule || a.from === a.to || a.days.length === 0) return false;
+  const m = date.getHours() * 60 + date.getMinutes();
+  const day = date.getDay();
+  if (a.from < a.to) return a.days.includes(day) && m >= a.from && m < a.to;
+  if (m >= a.from) return a.days.includes(day);
+  if (m < a.to) return a.days.includes((day + 6) % 7);
+  return false;
+}
+
+/** Epoch ms of the next scheduled start after `now`, or null when the schedule is off. */
+export function nextScheduledStart(a: AutoStartSettings, now: number): number | null {
+  if (!a.schedule || a.from === a.to || a.days.length === 0) return null;
+  const base = new Date(now);
+  for (let i = 0; i <= 7; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i, Math.floor(a.from / 60), a.from % 60, 0, 0);
+    if (d.getTime() > now && a.days.includes(d.getDay())) return d.getTime();
+  }
+  return null;
+}
+
+/** Epoch ms when the current window ends (or null when not inside one). */
+export function scheduleEndsAt(a: AutoStartSettings, now: number): number | null {
+  const date = new Date(now);
+  if (!scheduleActive(a, date)) return null;
+  const end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(a.to / 60), a.to % 60, 0, 0);
+  if (end.getTime() <= now) end.setDate(end.getDate() + 1);
+  return end.getTime();
+}
+
 // ================================================================ burn-in protection
 
 export interface BurnInSettings {
@@ -474,9 +546,20 @@ export interface WeatherNow {
   fetchedAt: number;
 }
 
+/** What's playing in the music app, read by the host (desktop app, iPhone, Android); never stored on disk. */
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  /** The app it comes from ("Music", "Spotify", …), when known. */
+  app: string;
+  playing: boolean;
+}
+
 export interface WidgetSettings {
   /** A small month calendar with today marked. */
   calendar: boolean;
+  /** Now playing: the song and artist from your music app, while something plays. */
+  music: boolean;
   /** Weather from Open-Meteo. Off by default: it is the only thing that uses the network. */
   weather: boolean;
   weatherPlace: WeatherPlace | null;
@@ -508,6 +591,7 @@ export function normalizeWidgets(v: unknown): WidgetSettings {
   const w = isObj(v) ? v : {};
   return {
     calendar: bool(w.calendar, false),
+    music: bool(w.music, false),
     weather: bool(w.weather, false),
     weatherPlace: normalizePlace(w.weatherPlace),
     weatherUnit: oneOf(w.weatherUnit, ['c', 'f'] as const, 'c'),
@@ -526,6 +610,50 @@ export function weatherToShow(w: WidgetSettings, now: number): WeatherNow | null
 
 export function formatTemp(c: number, unit: 'c' | 'f'): string {
   return `${Math.round(unit === 'f' ? (c * 9) / 5 + 32 : c)}°`;
+}
+
+export function normalizeNowPlaying(v: unknown): NowPlaying | null {
+  if (!isObj(v)) return null;
+  const title = text(v.title, 120).trim();
+  if (!title) return null;
+  return { title, artist: text(v.artist, 120).trim(), app: text(v.app, 40).trim(), playing: bool(v.playing, true) };
+}
+
+/** The song to show: only while the widget is on and something is actually playing. */
+export function nowPlayingToShow(w: WidgetSettings, np: NowPlaying | null | undefined): NowPlaying | null {
+  return w.music && np && np.playing && np.title ? np : null;
+}
+
+/**
+ * macOS: one line from the AppleScript reader, `app<TAB>state<TAB>title<TAB>artist`.
+ * Windows: one JSON line from the PowerShell reader of the system media controls.
+ */
+export function parseNowPlayingLine(line: string): NowPlaying | null {
+  const t = line.trim();
+  if (!t) return null;
+  if (t.startsWith('{')) {
+    try {
+      const j = JSON.parse(t) as Record<string, unknown>;
+      const status = String(j.status ?? '');
+      const app = String(j.app ?? '').replace(/\.exe$/i, '').split(/[!\\]/).pop() ?? '';
+      return normalizeNowPlaying({ title: j.title, artist: j.artist, app: prettyApp(app), playing: status === 'Playing' || status === '4' });
+    } catch {
+      return null;
+    }
+  }
+  const [app = '', state = '', title = '', artist = ''] = t.split('\t');
+  return normalizeNowPlaying({ title, artist, app, playing: state === 'playing' });
+}
+
+function prettyApp(id: string): string {
+  const lower = id.toLowerCase();
+  if (lower.includes('spotify')) return 'Spotify';
+  if (lower.includes('zunemusic') || lower.includes('media player')) return 'Media Player';
+  if (lower.includes('chrome')) return 'Chrome';
+  if (lower.includes('msedge')) return 'Edge';
+  if (lower.includes('firefox')) return 'Firefox';
+  if (lower.includes('itunes') || lower.includes('applemusic')) return 'Apple Music';
+  return id.slice(0, 40);
 }
 
 /** Short words for WMO weather codes. */

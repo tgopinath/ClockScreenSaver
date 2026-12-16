@@ -20,6 +20,7 @@ public class ClockWallpaperService extends WallpaperService {
 
   @Override
   public Engine onCreateEngine() {
+    NowPlaying.init(this);
     return new ClockEngine();
   }
 
@@ -43,6 +44,7 @@ public class ClockWallpaperService extends WallpaperService {
     c.focus = prefs.focus();
     c.swStarted = prefs.swStarted();
     c.swAccumulated = prefs.swAccumulated();
+    c.music = prefs.music() ? NowPlaying::get : null;
     return c;
   }
 

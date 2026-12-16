@@ -13,6 +13,7 @@ public class ClockDreamService extends DreamService {
     setInteractive(false);
     setFullscreen(true);
     setScreenBright(false);
+    NowPlaying.init(this);
     ClockPreviewView v = new ClockPreviewView(this, 0);
     v.setFill(true);
     ClockRenderer.Config c = ClockWallpaperService.config(new Prefs(this));

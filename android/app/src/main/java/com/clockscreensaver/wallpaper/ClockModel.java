@@ -199,4 +199,56 @@ public final class ClockModel {
     if (!at.toInstant().isAfter(base.toInstant())) at = base.toLocalDate().plusDays(1).atTime(minutes / 60, minutes % 60).atZone(zone);
     return at.toInstant().toEpochMilli();
   }
+
+  // ------------------------------------------------------------------ auto-start schedule
+
+  /** Days are a bit mask: bit 0 = Sunday … bit 6 = Saturday (java.time's Monday=1 … Sunday=7 is mapped). */
+  public static final int ALL_DAYS = 0x7f;
+
+  static int dayBit(java.time.DayOfWeek d) {
+    return 1 << (d.getValue() % 7);
+  }
+
+  /**
+   * True inside the scheduled window. For a window that crosses midnight, the early-morning part
+   * belongs to the day it started on (Friday 22:00–07:00 covers Saturday 03:00). Same rule as the desktop app.
+   */
+  public static boolean scheduleActive(boolean on, int from, int to, int days, java.time.ZonedDateTime at) {
+    if (!on || from == to || (days & ALL_DAYS) == 0) return false;
+    int m = at.getHour() * 60 + at.getMinute();
+    int today = dayBit(at.getDayOfWeek());
+    if (from < to) return (days & today) != 0 && m >= from && m < to;
+    if (m >= from) return (days & today) != 0;
+    if (m < to) return (days & dayBit(at.getDayOfWeek().minus(1))) != 0;
+    return false;
+  }
+
+  /** Next time the window starts after {@code after}, or 0 when the schedule is off. */
+  public static long nextScheduleStart(boolean on, int from, int to, int days, long after, java.time.ZoneId zone) {
+    if (!on || from == to || (days & ALL_DAYS) == 0) return 0;
+    java.time.ZonedDateTime base = java.time.Instant.ofEpochMilli(after).atZone(zone);
+    for (int i = 0; i <= 7; i++) {
+      java.time.ZonedDateTime at = base.toLocalDate().plusDays(i).atTime(from / 60, from % 60).atZone(zone);
+      if (at.toInstant().toEpochMilli() > after && (days & dayBit(at.getDayOfWeek())) != 0) return at.toInstant().toEpochMilli();
+    }
+    return 0;
+  }
+
+  /** When the current window ends, or 0 when not inside one. */
+  public static long scheduleEnd(boolean on, int from, int to, int days, long now, java.time.ZoneId zone) {
+    java.time.ZonedDateTime at = java.time.Instant.ofEpochMilli(now).atZone(zone);
+    if (!scheduleActive(on, from, to, days, at)) return 0;
+    java.time.ZonedDateTime end = at.toLocalDate().atTime(to / 60, to % 60).atZone(zone);
+    if (!end.toInstant().isAfter(at.toInstant())) end = end.plusDays(1);
+    return end.toInstant().toEpochMilli();
+  }
+
+  /** "Song · Artist" for the now-playing pill, shortened so it fits beside other pills. */
+  public static String[] musicPill(String title, String artist) {
+    if (title == null || title.trim().isEmpty()) return null;
+    String t = title.trim(), a = artist == null ? "" : artist.trim();
+    if (t.length() > 32) t = t.substring(0, 31) + "…";
+    if (a.length() > 24) a = a.substring(0, 23) + "…";
+    return new String[] {"\u266A " + t, a, ""};
+  }
 }

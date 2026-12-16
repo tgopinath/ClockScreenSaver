@@ -68,6 +68,7 @@ public class SettingsActivity extends Activity {
   @Override
   protected void onCreate(Bundle b) {
     super.onCreate(b);
+    NowPlaying.init(this);
     prefs = new Prefs(this);
     getWindow().setStatusBarColor(BG);
     getWindow().setNavigationBarColor(BG);
@@ -362,6 +363,59 @@ public class SettingsActivity extends Activity {
     srs.addView(sr);
     snd.addView(srs);
     snd.addView(note("Made on the phone as it plays: no sound files, nothing downloaded."));
+
+    section("Auto-start");
+    LinearLayout auc = card();
+    auc.addView(toggle("Show the clock on a schedule", prefs.autoOn(), v -> {
+      prefs.setBool("auto.on", v);
+      askNotifications();
+      ExtrasReceiver.scheduleAuto(this);
+      recreate();
+    }));
+    if (prefs.autoOn()) {
+      Button af = button("Starts " + hhmm(prefs.autoFrom()), false);
+      af.setOnClickListener(v -> new TimePickerDialog(this, (tv, hh, mm) -> { prefs.setInt("auto.from", hh * 60 + mm); ExtrasReceiver.scheduleAuto(this); recreate(); }, prefs.autoFrom() / 60, prefs.autoFrom() % 60, !prefs.hour12()).show());
+      Button at = button("Ends " + hhmm(prefs.autoTo()), false);
+      at.setOnClickListener(v -> new TimePickerDialog(this, (tv, hh, mm) -> { prefs.setInt("auto.to", hh * 60 + mm); ExtrasReceiver.scheduleAuto(this); recreate(); }, prefs.autoTo() / 60, prefs.autoTo() % 60, !prefs.hour12()).show());
+      LinearLayout.LayoutParams abp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+      abp.topMargin = dp(8);
+      auc.addView(af, abp);
+      auc.addView(at, new LinearLayout.LayoutParams(abp));
+      LinearLayout days = new LinearLayout(this);
+      String[] dn = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
+      int[] order = {1, 2, 3, 4, 5, 6, 0};
+      for (int d : order) {
+        final int bit = 1 << d;
+        Button b = small(dn[d], v -> {
+          int mask = prefs.autoDays() ^ bit;
+          prefs.setInt("auto.days", mask);
+          ExtrasReceiver.scheduleAuto(this);
+          recreate();
+        });
+        if ((prefs.autoDays() & bit) != 0) b.setTextColor(ACCENT);
+        days.addView(b);
+      }
+      HorizontalScrollView ds = new HorizontalScrollView(this);
+      ds.addView(days);
+      auc.addView(ds);
+    }
+    auc.addView(note("At the start time the full-screen clock opens by itself if the phone is locked or its screen is off; otherwise a notification opens it. It closes when the time ends, or tap it. For charging and docking, use the screen saver below."));
+
+    section("Now playing");
+    LinearLayout muc = card();
+    muc.addView(toggle("Show the song that's playing", prefs.music() && NowPlaying.allowed(this), v -> {
+      if (v && !NowPlaying.allowed(this)) {
+        Toast.makeText(this, "Allow Clock Screen Saver under Notification access, then turn this on again. It only reads which song is playing.", Toast.LENGTH_LONG).show();
+        try {
+          startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (ActivityNotFoundException e) {
+          Toast.makeText(this, "This phone has no notification access setting.", Toast.LENGTH_LONG).show();
+        }
+        return;
+      }
+      prefs.setBool("music", v);
+    }));
+    muc.addView(note("Song and artist from any music app (Spotify, YouTube Music and others) on the wallpaper, the screen saver and the night clock, while something plays. Android only shares this with apps that have notification access; nothing is read or stored beyond the song name."));
 
     section("More ways to see the clock");
     LinearLayout mc = card();

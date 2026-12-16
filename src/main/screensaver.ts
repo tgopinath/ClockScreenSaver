@@ -1,6 +1,7 @@
 import { app, BrowserWindow, powerMonitor, screen, type Display } from 'electron';
 import { EventEmitter } from 'node:events';
 import { planDisplays } from '../shared/displays';
+import { nextScheduledStart, scheduleActive, scheduleEndsAt } from '../shared/extras';
 import { cursorMoved, decideIdle, shouldExitOnIdleDrop } from '../shared/idle';
 import type { DisplayInfo, SaverContext, ScreensaverStatus } from '../shared/ipc';
 import type { ClockStyleId } from '../shared/settings';
@@ -10,7 +11,9 @@ import type { NativeIntegration } from './platform';
 
 type Reason = NonNullable<ScreensaverStatus['activeReason']>;
 
-const GRACE_MS: Record<Reason, number> = { idle: 600, preview: 1200, tray: 1200, system: 800 };
+const GRACE_MS: Record<Reason, number> = { idle: 600, preview: 1200, tray: 1200, system: 800, schedule: 1200, power: 1500, dock: 2000 };
+/** Inside the scheduled window, the clock comes back after this much idle time once you leave it. */
+const SCHEDULE_IDLE_SECONDS = 60;
 
 export function toDisplayInfo(d: Display, primaryId: number, index: number): DisplayInfo {
   return {
@@ -49,6 +52,7 @@ export class ScreensaverController extends EventEmitter {
   private watchTimer: NodeJS.Timeout | null = null;
   private blockedReason: string | null = null;
   private styleOverride: ClockStyleId | null = null;
+  private scheduleTimer: NodeJS.Timeout | null = null;
   /** When true (Windows /s mode), quit the app once the screensaver closes. */
   quitOnStop = false;
 
@@ -67,13 +71,60 @@ export class ScreensaverController extends EventEmitter {
     const onDisplays = () => {
       if (this.active) this.rebuildWindows();
     };
-    screen.on('display-added', onDisplays);
+    screen.on('display-added', () => {
+      onDisplays();
+      // Docking a laptop (an external display appears): start the clock if asked to.
+      if (this.store.get().autoStart.onDock && !this.paused) setTimeout(() => this.autoActivate('dock'), 2000);
+    });
     screen.on('display-removed', onDisplays);
     screen.on('display-metrics-changed', onDisplays);
+    // Plugging in the power adapter.
+    powerMonitor.on('on-ac', () => {
+      if (this.store.get().autoStart.onPower && !this.paused) this.autoActivate('power');
+    });
     this.store.on('change', () => {
       this.scheduleIdleCheck(0);
+      this.planSchedule();
       this.emitStatus();
     });
+    powerMonitor.on('resume', () => this.planSchedule());
+    this.planSchedule();
+  }
+
+  // ------------------------------------------------------------ auto-start schedule
+
+  /** Sets one timer for the next thing the schedule does: start the clock, or end the window. */
+  private planSchedule() {
+    if (this.scheduleTimer) clearTimeout(this.scheduleTimer);
+    this.scheduleTimer = null;
+    const a = this.store.get().autoStart;
+    const now = Date.now();
+    const end = scheduleEndsAt(a, now);
+    const next = end ?? nextScheduledStart(a, now);
+    if (next === null) return;
+    // Long timers drift across sleep, so wake at least every 10 minutes and re-plan.
+    const delay = Math.min(Math.max(next - now, 1000), 10 * 60_000);
+    this.scheduleTimer = setTimeout(() => this.onScheduleTick(), delay);
+  }
+
+  private onScheduleTick() {
+    const a = this.store.get().autoStart;
+    const inWindow = scheduleActive(a, new Date());
+    if (inWindow && !this.active && !this.paused) this.autoActivate('schedule');
+    if (!inWindow && this.active === 'schedule') this.stop('schedule ended');
+    this.planSchedule();
+    this.emitStatus();
+  }
+
+  /** Starts the clock for an automatic reason, unless it's already showing or paused. */
+  private autoActivate(reason: 'schedule' | 'power' | 'dock') {
+    if (this.active || this.paused) return;
+    if (headlessTest) process.stdout.write(`[saver] auto-start: ${reason}\n`);
+    this.activate(reason);
+  }
+
+  private inScheduleWindow() {
+    return scheduleActive(this.store.get().autoStart, new Date());
   }
 
   // ------------------------------------------------------------ status
@@ -89,6 +140,7 @@ export class ScreensaverController extends EventEmitter {
       idleSeconds: powerMonitor.getSystemIdleTime(),
       idleMinutes: ss.idleMinutes,
       blockedReason: this.blockedReason,
+      nextScheduledStart: nextScheduledStart(this.store.get().autoStart, Date.now()),
     };
   }
 
@@ -119,10 +171,12 @@ export class ScreensaverController extends EventEmitter {
   private async checkIdle() {
     const ss = this.store.get().screensaver;
     const idleSeconds = powerMonitor.getSystemIdleTime();
+    // Inside the scheduled window the clock comes back after a minute of idle, even if idle start is off.
+    const scheduled = this.inScheduleWindow();
     const decision = decideIdle({
       idleSeconds,
-      thresholdSeconds: ss.idleMinutes * 60,
-      enabled: ss.enabled,
+      thresholdSeconds: scheduled ? Math.min(SCHEDULE_IDLE_SECONDS, ss.idleMinutes * 60) : ss.idleMinutes * 60,
+      enabled: ss.enabled || scheduled,
       paused: this.paused,
       active: this.active !== null,
       armed: this.armed,
@@ -145,7 +199,7 @@ export class ScreensaverController extends EventEmitter {
       }
     }
     if (this.blockedReason) this.blockedReason = null;
-    this.activate('idle');
+    this.activate(scheduled ? 'schedule' : 'idle');
     this.scheduleIdleCheck(30_000);
   }
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { styleTheme, type ClockStyleId, type Settings, type ThemeId } from '../../shared/settings';
 import { getClockStyle } from '../clocks/registry';
 import { useNow } from '../hooks/useNow';
+import { useNowPlaying } from '../hooks/useNowPlaying';
 import { backgroundCss, FONTS, resolveColors } from '../lib/themes';
 import { formatRemaining, timerState } from '../../shared/timer';
 import {
@@ -17,6 +18,7 @@ import {
   stopwatchElapsed,
   stopwatchPhase,
   weatherToShow,
+  nowPlayingToShow,
   weatherWords,
 } from '../../shared/extras';
 
@@ -156,7 +158,8 @@ const minutesOf = (ts: number) => {
 function Widgets({ settings, now }: { settings: Settings; now: Date }) {
   const w = settings.widgets;
   const weather = weatherToShow(w, now.getTime());
-  if (!w.calendar && !weather) return null;
+  const song = nowPlayingToShow(w, useNowPlaying(w.music));
+  if (!w.calendar && !weather && !song) return null;
   const pos = settings.appearance.position;
   const corner = pos.endsWith('right') ? 'left' : 'right';
   const edge = pos.startsWith('top') ? 'bottom' : 'top';
@@ -173,6 +176,20 @@ function Widgets({ settings, now }: { settings: Settings; now: Date }) {
               </span>
             )}
             <span className="cs-dim">{w.weatherPlace!.name}</span>
+          </div>
+        </div>
+      )}
+      {song && (
+        <div className="cs-widget cs-music" aria-label="Now playing">
+          <i className="cs-music-bars" aria-hidden>
+            <b />
+            <b />
+            <b />
+          </i>
+          <div className="cs-music-words">
+            <span className="cs-music-title">{song.title}</span>
+            {song.artist && <span className="cs-dim">{song.artist}</span>}
+            {song.app && <span className="cs-dim cs-music-app">{song.app}</span>}
           </div>
         </div>
       )}

@@ -90,6 +90,14 @@ struct ClockSettings: Codable, Equatable {
   var nightRed = true
   var pixelShift = true
   var calendarWidget = false
+  /// Now playing beside the clock (Apple Music / the Music app; read by the app while the clock shows).
+  var musicWidget = false
+  // Auto-start: open the full-screen clock on a schedule (same rules as src/shared/extras.ts).
+  var autoStart = false
+  var autoFrom = 22 * 60
+  var autoTo = 7 * 60
+  /// 0 = Sunday … 6 = Saturday: the days the window starts on.
+  var autoDays = [0, 1, 2, 3, 4, 5, 6]
   // Stopwatch and focus timer, as timestamps (seconds since 1970; 0 = none).
   var swStartedAt: Double = 0
   var swAccumulated: Double = 0
@@ -121,6 +129,8 @@ struct ClockSettings: Codable, Equatable {
     nightMode = v(.nightMode, d.nightMode); nightFrom = v(.nightFrom, d.nightFrom); nightTo = v(.nightTo, d.nightTo)
     nightBrightness = v(.nightBrightness, d.nightBrightness); nightRed = v(.nightRed, d.nightRed)
     pixelShift = v(.pixelShift, d.pixelShift); calendarWidget = v(.calendarWidget, d.calendarWidget)
+    musicWidget = v(.musicWidget, d.musicWidget); autoStart = v(.autoStart, d.autoStart)
+    autoFrom = v(.autoFrom, d.autoFrom); autoTo = v(.autoTo, d.autoTo); autoDays = v(.autoDays, d.autoDays)
     swStartedAt = v(.swStartedAt, d.swStartedAt); swAccumulated = v(.swAccumulated, d.swAccumulated)
     focusStartedAt = v(.focusStartedAt, d.focusStartedAt); focusPausedElapsed = v(.focusPausedElapsed, d.focusPausedElapsed)
     focusMinutes = v(.focusMinutes, d.focusMinutes); breakMinutes = v(.breakMinutes, d.breakMinutes)
@@ -183,7 +193,7 @@ struct ClockSettings: Codable, Equatable {
       "appearance": ["styleThemes": styleThemes],
       "night": ["mode": ["off", "schedule", "always"][min(2, max(0, nightMode))], "from": nightFrom, "to": nightTo, "brightness": nightBrightness, "redTint": nightRed],
       "burnIn": ["pixelShift": pixelShift],
-      "widgets": ["calendar": calendarWidget],
+      "widgets": ["calendar": calendarWidget, "music": musicWidget],
       "stopwatch": ["startedAt": swStartedAt > 0 ? (swStartedAt * 1000) as Any : NSNull(), "accumulatedMs": swAccumulated * 1000 as Double],
       "focus": [
         "startedAt": focusStartedAt > 0 ? (focusStartedAt * 1000) as Any : NSNull(),
@@ -203,6 +213,25 @@ struct ClockSettings: Codable, Equatable {
     ]
     let data = (try? JSONSerialization.data(withJSONObject: obj)) ?? Data("{}".utf8)
     return String(decoding: data, as: UTF8.self)
+  }
+}
+
+/// The auto-start window. Crossing midnight, the early-morning part belongs to the day it started
+/// (Friday 22:00–07:00 covers Saturday 03:00), as on the desktop and Android.
+enum AutoStartSchedule {
+  static func active(on: Bool, from: Int, to: Int, days: [Int], at date: Date, calendar: Calendar = .current) -> Bool {
+    guard on, from != to, !days.isEmpty else { return false }
+    let c = calendar.dateComponents([.hour, .minute, .weekday], from: date)
+    let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    let day = (c.weekday ?? 1) - 1 // Calendar: 1 = Sunday
+    if from < to { return days.contains(day) && m >= from && m < to }
+    if m >= from { return days.contains(day) }
+    if m < to { return days.contains((day + 6) % 7) }
+    return false
+  }
+
+  static func active(_ s: ClockSettings, at date: Date = .now) -> Bool {
+    active(on: s.autoStart, from: s.autoFrom, to: s.autoTo, days: s.autoDays, at: date)
   }
 }
 

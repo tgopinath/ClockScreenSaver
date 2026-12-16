@@ -8,6 +8,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
   <application
     android:label="@string/app_name"
@@ -37,6 +38,27 @@
         <action android:name="android.service.wallpaper.WallpaperService" />
       </intent-filter>
       <meta-data android:name="android.service.wallpaper" android:resource="@xml/clock_wallpaper" />
+    </service>
+
+    <!-- Full-screen clock opened by the Auto-start schedule. -->
+    <activity
+      android:name=".NightClockActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleTask"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
+    <!-- Only so the clock can see which song is playing (media sessions); it ignores notifications. -->
+    <service
+      android:name=".MusicListener"
+      android:exported="true"
+      android:label="@string/app_name"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
     </service>
 
     <receiver android:name=".TimerReceiver" android:exported="false" />

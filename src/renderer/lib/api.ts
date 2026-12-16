@@ -41,6 +41,7 @@ function browserFallback(): ChronoApi {
     idleSeconds: 0,
     idleMinutes: settings.screensaver.idleMinutes,
     blockedReason: 'Idle detection runs only in the desktop app.',
+    nextScheduledStart: null,
   });
   const noop = () => () => {};
   return {
@@ -109,6 +110,8 @@ function browserFallback(): ChronoApi {
     openSystemScreensaverSettings: async () => {},
     searchWeatherPlaces: async () => [],
     refreshWeather: async () => null,
+    getNowPlaying: async () => null,
+    onNowPlaying: noop,
   };
 }
 

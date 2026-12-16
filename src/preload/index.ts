@@ -32,6 +32,8 @@ const api: ChronoApi = {
   openSystemScreensaverSettings: () => ipcRenderer.invoke(IPC.openSystemSettings),
   searchWeatherPlaces: (q) => ipcRenderer.invoke(IPC.weatherSearch, q),
   refreshWeather: () => ipcRenderer.invoke(IPC.weatherRefresh),
+  getNowPlaying: () => ipcRenderer.invoke(IPC.getNowPlaying),
+  onNowPlaying: (cb) => subscribe(IPC.nowPlaying, cb),
 };
 
 contextBridge.exposeInMainWorld('chrono', api);

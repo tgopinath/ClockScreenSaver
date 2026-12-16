@@ -50,6 +50,8 @@ ad-hoc seal, a downloaded Apple-silicon build reports "Clock Screen Saver is dam
 | Burn-in protection | Pixel shift: the whole clock moves a little every minute and drifts slowly between spots (on by default) |
 | Sounds | White, pink and brown noise, rain, waves and fan, generated as they play (Web Audio on the desktop, `AVAudioEngine` on iPhone, `AudioTrack` on Android): no sound files, nothing downloaded. Volume and a sleep timer (15 min – 2 h) |
 | Widgets | A month calendar beside the clock. **Weather** (optional, off by default): from [Open-Meteo](https://open-meteo.com), free and keyless. When on, the place you pick is looked up and its weather fetched every 30 minutes by the app; the clock and the macOS plug-in only show the saved reading. It is the only feature that uses the network |
+| Auto-start | **On a schedule** (e.g. 22:00–07:00, chosen days; across midnight): the clock appears at the start time and comes back after a minute of idle until the window ends. **When plugged in** (laptops: power adapter connected) and **when docked** (an external display is connected). Windows and macOS; Android and iPhone, see Phones |
+| Now playing | A widget beside the clock with the song and artist while music plays (off by default). Mac: Music and Spotify, read with AppleScript only while they're already running (macOS asks once). Windows: any app in the system media controls (Spotify, Media Player, browsers…). Nothing is stored or sent |
 | Floating clock | Desktop: a small clock window that stays on top of other apps; drag it anywhere, resize it, close it from its own button or the tray. Android: the same over other apps (needs "Display over other apps") |
 | Screensaver | Idle activation after 1/2/5/10/15/30 min, exit on key/click/scroll/mouse movement (adjustable threshold), all displays or selected displays (others blacked out or left alone), preview, pause (30 min / 1 h / 4 h / until resumed), open at login |
 | Native OS integration | macOS: a real `ScreenSaver.framework` plug-in (`Clock Screen Saver.saver`). Windows: `.scr` registration with `/s` `/c` `/p` argument handling |
@@ -111,6 +113,12 @@ choice, 12/24 h, seconds, date, and the timer. It works on the Home Screen and t
 - Stopwatch and focus timer (shown on the wallpaper, with a notification at each focus phase), a daily alarm
   that rings with your alarm sound until you snooze or stop it, night mode (scheduled, dim, red only), pixel
   shift, and the six calming sounds (played by a foreground service with a Stop button and a sleep timer).
+- **Auto-start on a schedule**: pick a start and end time and days. At the start, the full-screen night clock
+  opens by itself when the phone is locked or its screen is off (a full-screen notification, the way alarm apps
+  do it); while you're using the phone it's a notification you tap. It closes when the window ends.
+- **Now playing**: the song and artist from any music app as a pill on the wallpaper, screen saver and night
+  clock, once you allow *Notification access* (Android only shares media sessions with those apps). Nothing
+  else is read or stored.
 - **Night clock while charging**: the app is also an Android screen saver (`DreamService`). Pick it in
   *Settings › Display › Screen saver* and choose *While charging* or *While docked*, and the full-screen clock
   starts by itself. (Some makers, e.g. Samsung, hide this setting.)
@@ -133,6 +141,12 @@ iOS doesn't allow third-party live wallpapers, so the iPhone version is:
   shared with the widgets through an App Group.
 - Stopwatch, focus timer (notifications at each phase, even with the app closed), night mode, pixel shift and
   the calendar widget, all drawn by the shared web clock, plus the calming sounds (while the app is open).
+- **Auto-start**: a schedule (time window and days) sends a notification at the start that opens the clock,
+  and opens it by itself if the app is already open. **On charge**: the app adds a *Start Night Clock* action to
+  Shortcuts; an automation *When Charger Is Connected → Start Night Clock* (Run Immediately) opens the clock
+  whenever you plug in. iOS doesn't let apps start themselves any other way.
+- **Now playing** beside the clock: the song from the Music app (Apple Music and your library). Other apps,
+  such as Spotify, don't share what they play with iPhone apps.
 - A daily alarm, delivered as a time-sensitive notification with sound. iOS only lets Apple's Clock app ring
   like a real alarm through silent mode, so this one is a notification.
 
@@ -148,8 +162,8 @@ Requirements: Node.js 22+ (tested with 24), npm. macOS `.saver` builds need Xcod
 npm install
 node node_modules/electron/install.js   # only if npm blocked Electron's binary download
 npm run dev           # Vite + Electron with hot reload
-npm test              # 108 unit tests (Vitest)
-npm run test:e2e      # 20 end-to-end tests driving the real app with Playwright
+npm test              # 116 unit tests (Vitest)
+npm run test:e2e      # 22 end-to-end tests driving the real app with Playwright
 npm run test:mac-saver  # loads Clock Screen Saver.saver off-screen and snapshots it (macOS)
 ```
 
@@ -227,7 +241,8 @@ that built them, but they are **not ready for unrestricted distribution**:
 
 Verified on this development machine (macOS 26.7.1, Apple silicon, two displays):
 
-- Unit (108): stopwatch, focus phases (pause, skip, long breaks), alarm times (days, snooze, never twice),
+- Unit (116): auto-start schedules (days, across midnight, next start, window end), the now-playing readers'
+  output (macOS AppleScript line, Windows media-controls JSON), stopwatch, focus phases (pause, skip, long breaks), alarm times (days, snooze, never twice),
   night schedules across midnight, pixel shift, sound generation (levels, clean loops), weather staleness,
   month grid, and the original 88: clock accuracy vs system time, 12/24 h, time zones incl. DST transitions and
   date-line day shifts, word clock (every minute of the day), all 16 themes (valid colours,
@@ -235,7 +250,8 @@ Verified on this development machine (macOS 26.7.1, Apple silicon, two displays)
   corrupt-file recovery, idle activation logic for every timeout, exit detection, multi-monitor
   plans, Windows `.scr` arguments, macOS `pmset` parsing, city search, timer maths (formatting,
   pause/resume/extend, date-and-time targets, limits, saving and repair).
-- End-to-end (20, real Electron app, headless): the stopwatch (with a lap, shown on the screensaver), a focus
+- End-to-end (22, real Electron app, headless): the Auto-start card (schedule saved, next start planned at the chosen
+  time, plug-in and dock options), the Now playing switch, the stopwatch (with a lap, shown on the screensaver), a focus
   session (skip, pause, end), the alarm ringing (banner, sound window, screensaver badge, snooze, stop), night
   mode (red and dimmed on the screensaver), pixel shift, a sound opening the hidden sound window, the calendar
   widget and the floating clock window (opened, closed from its own button), and every dashboard page, live time accuracy,
@@ -245,6 +261,10 @@ Verified on this development machine (macOS 26.7.1, Apple silicon, two displays)
   pause, resume, +5 min, cancel), a date-and-time timer (and refusing a past time), the Blocks style filling the screen with
   its digits inside their blocks, the countdown and "Time's up" on the screensaver with the main process marking it finished, settings after restart.
 - macOS `.saver`: loaded through its principal class off-screen and rendered (snapshot).
+- Not yet tested on real hardware: starting on a real power-adapter plug-in or dock event, reading a real song from
+  Music/Spotify (macOS) or the Windows media controls, Android's scheduled night clock and now-playing pill on a
+  phone, and the iPhone schedule notification, Shortcuts action and Music-app song. Android and iPhone builds and
+  Android unit tests pass.
 
 Verified on Windows (GitHub Actions `windows-latest`, Windows Server 2025, x64), on every push
 (`.github/workflows/windows.yml`):

@@ -6,6 +6,7 @@
 import {
   normalizeAlarm,
   normalizeAmbient,
+  normalizeAutoStart,
   normalizeBurnIn,
   normalizeFloat,
   normalizeFocus,
@@ -14,6 +15,7 @@ import {
   normalizeWidgets,
   type AlarmSettings,
   type AmbientSettings,
+  type AutoStartSettings,
   type BurnInSettings,
   type FloatSettings,
   type FocusSettings,
@@ -178,6 +180,7 @@ export interface Settings {
   ambient: AmbientSettings;
   widgets: WidgetSettings;
   floating: FloatSettings;
+  autoStart: AutoStartSettings;
   ui: UiSettings;
 }
 
@@ -273,6 +276,7 @@ export function defaultSettings(): Settings {
     ambient: normalizeAmbient(undefined),
     widgets: normalizeWidgets(undefined),
     floating: normalizeFloat(undefined),
+    autoStart: normalizeAutoStart(undefined),
     ui: { colorScheme: 'system' },
   };
 }
@@ -408,6 +412,7 @@ export function normalizeSettings(input: unknown): Settings {
     ambient: normalizeAmbient(s.ambient),
     widgets: normalizeWidgets(s.widgets),
     floating: normalizeFloat(s.floating),
+    autoStart: normalizeAutoStart(s.autoStart),
     ui: { colorScheme: oneOf(ui.colorScheme, ['system', 'light', 'dark'] as const, d.ui.colorScheme) },
   };
 }

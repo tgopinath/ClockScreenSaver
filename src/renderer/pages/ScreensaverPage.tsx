@@ -1,11 +1,72 @@
 import { Download, ExternalLink, Pause, Play, ScanEye, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { NativeIntegrationStatus, ScreensaverStatus } from '../../shared/ipc';
+import { DAY_NAMES, type AutoStartSettings } from '../../shared/extras';
 import { IDLE_MINUTES, type IdleMinutes } from '../../shared/settings';
 import { Button, Card, PageHeader, Row, Segmented, Slider, Toggle } from '../components/ui';
 import { useDisplays, useSettings } from '../hooks/useSettings';
 import { api, inDesktopApp } from '../lib/api';
 import { formatIdle } from './HomePage';
+
+const toInput = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fromInput = (v: string) => {
+  const [h, m] = v.split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+};
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+/** Start the clock by itself: on a daily schedule, when plugged in, or when a display is connected. */
+function AutoStartCard({ status }: { status: ScreensaverStatus | null }) {
+  const { settings, update } = useSettings();
+  const a = settings.autoStart;
+  const set = (patch: Partial<AutoStartSettings>) => update({ autoStart: patch });
+  const toggleDay = (d: number) => {
+    const days = a.days.includes(d) ? a.days.filter((x) => x !== d) : [...a.days, d];
+    set({ days });
+  };
+  const next = status?.nextScheduledStart ?? null;
+  return (
+    <Card title="Auto-start" subtitle="Show the clock by itself, as a night or desk clock.">
+      <Row label="On a schedule" hint="Every chosen day; leave it and it comes back after a minute of idle until the window ends">
+        <Toggle label="Start on a schedule" checked={a.schedule} onChange={(v) => set({ schedule: v })} />
+      </Row>
+      {a.schedule && (
+        <>
+          <Row label="From – to" hint="May cross midnight, e.g. 22:00 to 07:00">
+            <div className="btn-group">
+              <input type="time" aria-label="Schedule starts" value={toInput(a.from)} onChange={(e) => {
+                const m = fromInput(e.target.value);
+                if (m !== null) set({ from: m });
+              }} />
+              <input type="time" aria-label="Schedule ends" value={toInput(a.to)} onChange={(e) => {
+                const m = fromInput(e.target.value);
+                if (m !== null) set({ to: m });
+              }} />
+            </div>
+          </Row>
+          <Row label="Days" hint={a.days.length === 7 ? 'Every day' : a.days.length ? a.days.map((d) => DAY_NAMES[d]).join(', ') : 'Pick at least one day'}>
+            <div className="day-row" role="group" aria-label="Schedule days">
+              {WEEK.map((d) => (
+                <button key={d} type="button" className={`day ${a.days.includes(d) ? 'on' : ''}`} aria-pressed={a.days.includes(d)} onClick={() => toggleDay(d)}>
+                  {DAY_NAMES[d].slice(0, 2)}
+                </button>
+              ))}
+            </div>
+          </Row>
+          {inDesktopApp && next && (
+            <p className="muted small">Next start: {new Date(next).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>
+          )}
+        </>
+      )}
+      <Row label="When plugged in" hint="Laptops: the clock appears when you connect the power adapter">
+        <Toggle label="Start when plugged in" checked={a.onPower} onChange={(v) => set({ onPower: v })} />
+      </Row>
+      <Row label="When docked" hint="Laptops: the clock appears when an external display is connected">
+        <Toggle label="Start when docked" checked={a.onDock} onChange={(v) => set({ onDock: v })} />
+      </Row>
+    </Card>
+  );
+}
 
 function DisplayMap() {
   const { settings, update } = useSettings();
@@ -198,6 +259,8 @@ export function ScreensaverPage({ status }: { status: ScreensaverStatus | null }
               )}
             </div>
           </Card>
+
+          <AutoStartCard status={status} />
 
           <Card title="Exit">
             <Row label="Mouse sensitivity" hint="Distance the pointer must move to close the screensaver">

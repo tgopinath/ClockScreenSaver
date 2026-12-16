@@ -3,6 +3,7 @@ import { IPC, type AppInfo } from '../shared/ipc';
 import { CLOCK_STYLE_IDS, type ClockStyleId, type DeepPartial, type Settings } from '../shared/settings';
 import { searchPlaces, type ExtrasWatcher } from './extras';
 import type { NativeIntegration } from './platform';
+import { NowPlayingReader } from './nowPlaying';
 import { listDisplays, type ScreensaverController } from './screensaver';
 import type { SettingsStore } from './settingsStore';
 import { headlessTest, preloadPath, rendererUrl } from './paths';
@@ -65,6 +66,15 @@ export function registerIpc(store: SettingsStore, saver: ScreensaverController, 
   ipcMain.handle(IPC.openSystemSettings, () => native.openSystemSettings());
   ipcMain.handle(IPC.weatherSearch, async (_e, q: unknown) => (typeof q === 'string' ? searchPlaces(q).catch(() => []) : []));
   ipcMain.handle(IPC.weatherRefresh, () => extras?.refreshWeather() ?? null);
+
+  // Now playing: read only while the music widget is on, sent to every clock window, never saved.
+  const music = new NowPlayingReader();
+  music.on('change', (np) => broadcast(IPC.nowPlaying, np));
+  ipcMain.handle(IPC.getNowPlaying, () => music.value);
+  const applyMusic = (s: Settings) => music.setEnabled(s.widgets.music && !headlessTest);
+  store.on('change', applyMusic);
+  applyMusic(store.get());
+  app.on('before-quit', () => music.setEnabled(false));
 }
 
 export function applyLoginItem(s: Settings) {

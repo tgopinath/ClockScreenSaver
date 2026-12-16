@@ -100,6 +100,14 @@ public final class Prefs {
   public long swElapsed(long now) { return swAccumulated() + (swStarted() > 0 ? Math.max(0, now - swStarted()) : 0); }
   public void saveStopwatch(long started, long acc) { p.edit().putLong("sw.started", started).putLong("sw.acc", acc).apply(); }
 
+  /** Auto-start: show the full-screen clock every chosen day from {@code from} to {@code to}. */
+  public boolean autoOn() { return p.getBoolean("auto.on", false); }
+  public int autoFrom() { return p.getInt("auto.from", 22 * 60); }
+  public int autoTo() { return p.getInt("auto.to", 7 * 60); }
+  public int autoDays() { return p.getInt("auto.days", ClockModel.ALL_DAYS); }
+  /** Now playing pill on the clock (needs notification access). */
+  public boolean music() { return p.getBoolean("music", false); }
+
   public boolean alarmOn() { return p.getBoolean("alarm.on", false); }
   public int alarmTime() { return p.getInt("alarm.time", 7 * 60); }
 }

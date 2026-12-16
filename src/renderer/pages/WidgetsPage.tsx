@@ -40,7 +40,7 @@ export function WidgetsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Widgets" subtitle="Add a calendar or the weather beside your clock, or keep a small clock on top of your other windows." />
+      <PageHeader title="Widgets" subtitle="Add a calendar, the song that's playing or the weather beside your clock, or keep a small clock on top of your other windows." />
 
       <div className="two-col">
         <div className="stack">
@@ -48,6 +48,16 @@ export function WidgetsPage() {
             <PreviewFrame settings={settings} preview={false} className="widgets-preview" />
             <Row label="Calendar" hint="This month, with today marked">
               <Toggle label="Calendar widget" checked={w.calendar} onChange={(v) => update({ widgets: { calendar: v } })} />
+            </Row>
+            <Row
+              label="Now playing"
+              hint={
+                inDesktopApp
+                  ? 'The song and artist while music plays. Mac: Music and Spotify (macOS asks once to let it read them). Windows: any app that shows in the media controls.'
+                  : 'Shows the song while music plays (desktop app and phones).'
+              }
+            >
+              <Toggle label="Now playing widget" checked={w.music} onChange={(v) => update({ widgets: { music: v } })} />
             </Row>
             <Row label="Weather" hint="Optional, and the only feature that uses the internet">
               <Toggle label="Weather widget" checked={w.weather} onChange={(v) => update({ widgets: { weather: v } })} />

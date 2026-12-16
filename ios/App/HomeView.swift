@@ -2,6 +2,9 @@ import SwiftUI
 
 struct HomeView: View {
   @EnvironmentObject private var store: SettingsStore
+  @EnvironmentObject private var launcher: NightClockLauncher
+  @EnvironmentObject private var music: NowPlayingMonitor
+  @State private var autoOpenedFor: Date?
   @State private var showClock = false
   @State private var showGallery = false
   @State private var label = ""
@@ -21,7 +24,7 @@ struct HomeView: View {
             .font(.subheadline).foregroundStyle(.secondary)
         }
 
-        ClockWebView(settings: store.s)
+        ClockWebView(settings: store.s, nowPlaying: music.json)
           .aspectRatio(16 / 10, contentMode: .fit)
           .clipShape(RoundedRectangle(cornerRadius: 18))
           .overlay(RoundedRectangle(cornerRadius: 18).stroke(line))
@@ -91,6 +94,8 @@ struct HomeView: View {
 
         soundAlarmSection
 
+        autoStartSection
+
         section("Widgets") {
           VStack(alignment: .leading, spacing: 12) {
             Text("Add them from the Home Screen or Lock Screen: touch and hold, tap Edit, then Add Widget and pick Clock Screen Saver. Small widgets also appear in StandBy when your iPhone charges on its side.")
@@ -105,7 +110,18 @@ struct HomeView: View {
       .padding(20)
     }
     .background(bg.ignoresSafeArea())
-    .fullScreenCover(isPresented: $showClock) { FullScreenClock().environmentObject(store) }
+    .fullScreenCover(isPresented: $showClock) { FullScreenClock().environmentObject(store).environmentObject(music) }
+    .onChange(of: launcher.requested) { _, asked in
+      if asked { showClock = true; launcher.requested = false }
+    }
+    .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { now in
+      // While the app is open (e.g. on a nightstand charger), open the clock once when the window starts.
+      guard AutoStartSchedule.active(store.s, at: now), !showClock else { return }
+      let windowKey = Calendar.current.startOfDay(for: now.addingTimeInterval(-Double(store.s.autoTo) * 60))
+      guard autoOpenedFor != windowKey else { return }
+      autoOpenedFor = windowKey
+      showClock = true
+    }
     .sheet(isPresented: $showGallery) {
       ScrollView { WidgetGallery(settings: store.s).padding(20) }.background(bg)
     }
@@ -246,6 +262,42 @@ struct HomeView: View {
         Divider()
         Toggle("Pixel shift (burn-in protection)", isOn: $store.s.pixelShift)
         Toggle("Calendar beside the clock", isOn: $store.s.calendarWidget)
+        Toggle("Now playing beside the clock", isOn: $store.s.musicWidget)
+        if store.s.musicWidget {
+          Text("Shows the song from the Music app (Apple Music and your library) while it plays. Other apps, such as Spotify, don't share what they play with iPhone apps.")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+      }
+      .padding(16).background(card, in: RoundedRectangle(cornerRadius: 16))
+    }
+  }
+
+  private var autoStartSection: some View {
+    section("Auto-start") {
+      VStack(alignment: .leading, spacing: 12) {
+        Toggle("Show the clock on a schedule", isOn: $store.s.autoStart)
+        if store.s.autoStart {
+          DatePicker("From", selection: minutesBinding(\.autoFrom), displayedComponents: .hourAndMinute)
+          DatePicker("To", selection: minutesBinding(\.autoTo), displayedComponents: .hourAndMinute)
+          HStack(spacing: 6) {
+            ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
+              let on = store.s.autoDays.contains(d)
+              Button(Calendar.current.veryShortWeekdaySymbols[d]) {
+                if on { store.s.autoDays.removeAll { $0 == d } } else { store.s.autoDays.append(d); store.s.autoDays.sort() }
+              }
+              .frame(maxWidth: .infinity, minHeight: 36)
+              .background(on ? Color(hex: 0x7aa2ff).opacity(0.25) : Color.clear, in: Capsule())
+              .overlay(Capsule().stroke(on ? Color(hex: 0x7aa2ff) : line))
+              .accessibilityAddTraits(on ? .isSelected : [])
+            }
+          }
+          .buttonStyle(.plain)
+          Text("At the start time you get a notification that opens the clock; if the app is already open, the clock opens by itself.")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+        Divider()
+        Text("Start on charge: in the Shortcuts app, tap Automation › New Automation › Charger › Is Connected, choose Run Immediately, and add Clock Screen Saver's Start Night Clock action. The clock then opens whenever you plug in (MagSafe stands included).")
+          .font(.footnote).foregroundStyle(.secondary)
       }
       .padding(16).background(card, in: RoundedRectangle(cornerRadius: 16))
     }
@@ -335,12 +387,13 @@ struct WidgetGallery: View {
 
 struct FullScreenClock: View {
   @EnvironmentObject private var store: SettingsStore
+  @EnvironmentObject private var music: NowPlayingMonitor
   @Environment(\.dismiss) private var dismiss
   @State private var controls = false
 
   var body: some View {
     ZStack(alignment: .topTrailing) {
-      ClockWebView(settings: store.s).ignoresSafeArea()
+      ClockWebView(settings: store.s, nowPlaying: music.json).ignoresSafeArea()
       if controls {
         Button { dismiss() } label: {
           Label("Done", systemImage: "xmark").font(.headline).padding(.horizontal, 16).padding(.vertical, 10)

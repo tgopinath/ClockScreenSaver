@@ -1,4 +1,4 @@
-import type { WeatherNow, WeatherPlace } from './extras';
+import type { NowPlaying, WeatherNow, WeatherPlace } from './extras';
 import type { ClockStyleId, DeepPartial, Settings } from './settings';
 
 /** Channel names, kept in one place so main and preload cannot drift apart. */
@@ -25,6 +25,8 @@ export const IPC = {
   openSystemSettings: 'native:open-system-settings',
   weatherSearch: 'weather:search',
   weatherRefresh: 'weather:refresh',
+  nowPlaying: 'music:now-playing',
+  getNowPlaying: 'music:get',
 } as const;
 
 export type PageId = 'home' | 'styles' | 'themes' | 'world' | 'timer' | 'alarm' | 'night' | 'widgets' | 'customize' | 'screensaver' | 'about';
@@ -35,7 +37,9 @@ export interface ScreensaverStatus {
   /** Epoch ms when a timed pause ends, or null for "until resumed". */
   pausedUntil: number | null;
   active: boolean;
-  activeReason: 'idle' | 'preview' | 'tray' | 'system' | null;
+  activeReason: 'idle' | 'preview' | 'tray' | 'system' | 'schedule' | 'power' | 'dock' | null;
+  /** Epoch ms of the next scheduled start (Auto-start › Schedule), or null. */
+  nextScheduledStart: number | null;
   idleSeconds: number;
   idleMinutes: number;
   /** Why the last idle check did not activate (e.g. a video is playing), if any. */
@@ -109,4 +113,7 @@ export interface ChronoApi {
   searchWeatherPlaces(query: string): Promise<WeatherPlace[]>;
   /** Fetch the weather now; null when it fails or no place is set. */
   refreshWeather(): Promise<WeatherNow | null>;
+  /** What the music app is playing (only read while the Now playing widget is on). */
+  getNowPlaying(): Promise<NowPlaying | null>;
+  onNowPlaying(cb: (np: NowPlaying | null) => void): () => void;
 }

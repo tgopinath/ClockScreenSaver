@@ -6,12 +6,22 @@ import WidgetKit
 @main
 struct ClockScreenSaverApp: App {
   @StateObject private var store = SettingsStore()
+  @StateObject private var launcher = NightClockLauncher.shared
+  @StateObject private var music = NowPlayingMonitor()
+
+  init() {
+    UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+  }
 
   var body: some Scene {
     WindowGroup {
       HomeView()
         .environmentObject(store)
+        .environmentObject(launcher)
+        .environmentObject(music)
         .preferredColorScheme(.dark)
+        .onAppear { music.setEnabled(store.s.musicWidget) }
+        .onChange(of: store.s.musicWidget) { _, on in music.setEnabled(on) }
     }
   }
 }
@@ -26,6 +36,9 @@ final class SettingsStore: ObservableObject {
       WidgetCenter.shared.reloadAllTimelines()
       if s.ambient != oldValue.ambient || s.ambientVolume != oldValue.ambientVolume { ambientPlayer.play(s.ambient, volume: s.ambientVolume) }
       if s.alarmEnabled != oldValue.alarmEnabled || s.alarmTime != oldValue.alarmTime || s.alarmLabel != oldValue.alarmLabel { scheduleAlarm() }
+      if s.autoStart != oldValue.autoStart || s.autoFrom != oldValue.autoFrom || s.autoTo != oldValue.autoTo || s.autoDays != oldValue.autoDays {
+        AutoStartNotifications.schedule(s)
+      }
     }
   }
   private let ambientPlayer = AmbientPlayer()

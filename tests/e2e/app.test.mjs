@@ -369,6 +369,32 @@ describe('ChronoScreen desktop app', () => {
     await win.getByRole('switch', { name: 'Calendar widget' }).click();
   });
 
+  it('plans the auto-start schedule and saves the plug-in and dock options', async () => {
+    await nav(win, 'Screensaver');
+    await win.getByRole('switch', { name: 'Start on a schedule' }).click();
+    await win.getByLabel('Schedule starts').fill('23:30');
+    await win.getByLabel('Schedule ends').fill('06:15');
+    await win.getByRole('switch', { name: 'Start when plugged in' }).click();
+    await win.getByRole('switch', { name: 'Start when docked' }).click();
+    const s = await win.evaluate(() => window.chrono.getSettings());
+    assert.deepEqual([s.autoStart.schedule, s.autoStart.from, s.autoStart.to, s.autoStart.onPower, s.autoStart.onDock], [true, 23 * 60 + 30, 6 * 60 + 15, true, true]);
+    const status = await win.evaluate(() => window.chrono.getStatus());
+    const next = new Date(status.nextScheduledStart);
+    assert.equal(next.getHours() * 60 + next.getMinutes(), 23 * 60 + 30, 'next start is at 23:30');
+    assert.ok(status.nextScheduledStart > Date.now());
+    await win.locator('text=Next start:').waitFor({ timeout: 3000 });
+    await win.evaluate(() => window.chrono.updateSettings({ autoStart: { schedule: false, onPower: false, onDock: false } }));
+  });
+
+  it('shows the now-playing widget only when music plays', async () => {
+    await nav(win, 'Widgets');
+    await win.getByRole('switch', { name: 'Now playing widget' }).click();
+    assert.equal((await win.evaluate(() => window.chrono.getSettings())).widgets.music, true);
+    // Headless tests don't read the music apps, so nothing is playing and no widget shows.
+    assert.equal(await win.locator('.widgets-preview .cs-music').count(), 0);
+    await win.getByRole('switch', { name: 'Now playing widget' }).click();
+  });
+
   it('remembers settings after a restart', async () => {
     await nav(win, 'Screensaver');
     await win.getByRole('radio', { name: '15' }).click();
